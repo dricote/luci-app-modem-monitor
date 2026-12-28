@@ -484,8 +484,8 @@ msgid "Modem not registered after restarting it: waiting for coverage (the route
 msgstr "Módem sin registro en la red tras reiniciarlo: se espera cobertura (no se reinicia el router)"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "Modem status read over AT commands. The data connection (wwan) is not touched."
-msgstr "Estado del módem leído por comandos AT. La conexión de datos (wwan) no se toca."
+msgid "Modem status read over AT commands, 4G connection watchdog and modem management (APN, PIN, network mode and bands)."
+msgstr "Estado del módem leído por comandos AT, vigilante de la conexión 4G y gestión del módem (APN, PIN, modo de red y bandas)."
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Network and cell"

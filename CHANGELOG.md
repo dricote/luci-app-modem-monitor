@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1
+- Page description updated: it now mentions the connection watchdog and modem management (the old text said the data connection is never touched, which is no longer true).
+
 ## 1.3.0
 - First public release.
 - All texts in English, with a Spanish translation (`po/es`).

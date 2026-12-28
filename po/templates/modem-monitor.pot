@@ -478,7 +478,7 @@ msgid "Modem not registered after restarting it: waiting for coverage (the route
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "Modem status read over AT commands. The data connection (wwan) is not touched."
+msgid "Modem status read over AT commands, 4G connection watchdog and modem management (APN, PIN, network mode and bands)."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# modem-monitor v1.3.0
+# modem-monitor v1.3.1
 # Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
 #
 # Reads the modem's radio status over AT commands (sms_tool) without touching

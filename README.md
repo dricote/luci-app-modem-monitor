@@ -51,7 +51,7 @@ The saved PIN and APN password are kept in `/etc/modem-monitor/settings` (mode 6
 2. In LuCI, open **System → Software** and upload it. Or, over SSH:
 
 ```sh
-apk add --allow-untrusted /tmp/luci-app-modem-monitor-1.3.0-r1.apk
+apk add --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
 ```
 
 The package depends on `sms-tool`.
@@ -59,7 +59,7 @@ The package depends on `sms-tool`.
 On a 64 MB router like the LT300, if `apk` is killed for lack of memory, install over SSH with no repositories loaded:
 
 ```sh
-apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-1.3.0-r1.apk
+apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
 ```
 
 ### Keeping it across firmware upgrades
@@ -137,7 +137,7 @@ El PIN y la contraseña del APN guardados están en `/etc/modem-monitor/settings
 2. En LuCI, abre **Sistema → Software** y súbelo. O por SSH:
 
 ```sh
-apk add --allow-untrusted /tmp/luci-app-modem-monitor-1.3.0-r1.apk
+apk add --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
 ```
 
 El paquete depende de `sms-tool`.
@@ -145,7 +145,7 @@ El paquete depende de `sms-tool`.
 En un router de 64 MB como el LT300, si `apk` se cierra por falta de memoria, instálalo por SSH sin cargar repositorios:
 
 ```sh
-apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-1.3.0-r1.apk
+apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
 ```
 
 Para ver la página en español, LuCI tiene que estar en español. Si el resto de LuCI está en inglés, basta con:

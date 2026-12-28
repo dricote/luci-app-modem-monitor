@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.3.0 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.3.1 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -972,7 +972,7 @@ return view.extend({
 			return E('div', {}, [
 				E('style', {}, CSS),
 				E('h2', {}, _('4G Modem')),
-				E('div', { 'class': 'cbi-map-descr' }, _('Modem status read over AT commands. The data connection (wwan) is not touched.')),
+				E('div', { 'class': 'cbi-map-descr' }, _('Modem status read over AT commands, 4G connection watchdog and modem management (APN, PIN, network mode and bands).')),
 				box,
 				formNode
 			]);
