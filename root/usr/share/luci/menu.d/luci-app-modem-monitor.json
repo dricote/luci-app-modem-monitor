@@ -1,0 +1,13 @@
+{
+	"admin/status/modem-monitor": {
+		"title": "4G Modem",
+		"order": 15,
+		"action": {
+			"type": "view",
+			"path": "modem-monitor/status"
+		},
+		"depends": {
+			"acl": [ "luci-app-modem-monitor" ]
+		}
+	}
+}

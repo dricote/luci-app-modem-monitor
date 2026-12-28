@@ -1,0 +1,1044 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: luci-app-modem-monitor\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%d min ago"
+msgstr "hace %d min"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%d minutes"
+msgstr "%d minutos"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%d s"
+msgstr "%d s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%s (%s s of %s)"
+msgstr "%s (%s s de %s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%s (as written by the operator; it may not be the real one)"
+msgstr "%s (el que grabó el operador; puede no ser el real)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "%s · %s · authentication %s"
+msgstr "%s · %s · autenticación %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "1 bar from (dBm)"
+msgstr "1 barra desde (dBm)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "1 minute"
+msgstr "1 minuto"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "2 bars from (dBm)"
+msgstr "2 barras desde (dBm)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "3 bars from (dBm)"
+msgstr "3 barras desde (dBm)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "3G only"
+msgstr "Solo 3G"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "4 to 8 digits"
+msgstr "4 a 8 cifras"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "4G Modem"
+msgstr "Módem 4G"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "4G only"
+msgstr "Solo 4G"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allow rebooting the router (last step)"
+msgstr "Permitir reiniciar el router (último paso)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allowed (last step)"
+msgstr "Permitido (último paso)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "APN"
+msgstr "APN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "APN applied: wwan has traffic with %s"
+msgstr "APN aplicado: hay tráfico por wwan con %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "APN change"
+msgstr "Cambio de APN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Applied: wwan has traffic in %s with bands %s"
+msgstr "Aplicado: hay tráfico por wwan en %s con bandas %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Apply"
+msgstr "Aplicar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Apply APN to the modem"
+msgstr "Aplicar APN en el módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Apply to the modem"
+msgstr "Aplicar en el módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "applying %s with bands %s"
+msgstr "aplicando %s y bandas %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "applying APN %s"
+msgstr "aplicando el APN %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Asking for the PIN"
+msgstr "Pide el PIN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "AT port"
+msgstr "Puerto AT"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Authentication"
+msgstr "Autenticación"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Automatic"
+msgstr "Automático"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Automatic (4G/3G)"
+msgstr "Automático (4G/3G)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "band"
+msgstr "banda"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Below this value no bar is lit."
+msgstr "Por debajo de este valor no se enciende ninguna barra."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Boot: waiting for wwan to come up (%s)"
+msgstr "Arranque: esperando a que suba wwan (%s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Change network mode and bands"
+msgstr "Cambiar modo de red y bandas"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Change PIN"
+msgstr "Cambiar PIN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Changing the SIM (always with the router powered off): before, you can prepare its PIN with “Save PIN without touching the SIM” and it will be entered automatically at boot; after, use “Enter PIN” if the SIM asks for it."
+msgstr "Cambio de SIM (siempre con el router sin alimentación): antes, puedes dejar preparado su PIN con «Guardar PIN sin tocar la SIM» y se introducirá solo al arrancar; después, usa «Introducir PIN» si la SIM lo pide."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Check interval (s)"
+msgstr "Intervalo de comprobación (s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Checks in a row without traffic before the first step. With a 5 s interval and 3 failures it acts after 15 s."
+msgstr "Comprobaciones seguidas sin tráfico antes del primer paso. Con 5 s de intervalo y 3 fallos, actúa a los 15 s."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Checks that traffic comes in through wwan (usb0). If almost nothing comes in, it pings the test targets over the 4G link."
+msgstr "Comprueba que entra tráfico por wwan (usb0). Si casi no entra, hace ping por el 4G a los destinos de prueba."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Clear"
+msgstr "Borrar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Clear event log"
+msgstr "Borrar registro de incidencias"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Clear log"
+msgstr "Borrar registro"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Clears /etc/modem-monitor/events.log: the event list and the action counters go back to zero. No need to save or apply."
+msgstr "Borra /etc/modem-monitor/events.log: la lista de incidencias y los contadores de acciones vuelven a cero. No hace falta guardar ni aplicar."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Connected"
+msgstr "Conectado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Connection recovered"
+msgstr "Conexión recuperada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Connection recovered after: %s"
+msgstr "Conexión recuperada tras %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Connection recovered when coverage came back"
+msgstr "Conexión recuperada al volver la cobertura"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Connection watchdog"
+msgstr "Vigilante de conexión"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Consecutive failures"
+msgstr "Fallos seguidos"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Consecutive failures before acting"
+msgstr "Fallos seguidos antes de actuar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Could not clear the log: %s"
+msgstr "No se pudo borrar el registro: %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Could not read the current APN from the modem: nothing changed"
+msgstr "No se pudo leer el APN actual del módem: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Could not read the current network mode: nothing changed"
+msgstr "No se pudo leer el modo de red actual: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Could not read which bands the modem supports: nothing changed"
+msgstr "No se pudo leer qué bandas admite el módem: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Could not send the request to the service: %s"
+msgstr "No se pudo enviar la orden al servicio: %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Coverage and signal"
+msgstr "Cobertura y señal"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Coverage LEDs"
+msgstr "LED de cobertura"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "coverage LEDs disabled"
+msgstr "LED de cobertura desactivados"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Coverage recovered: checking traffic"
+msgstr "Cobertura recuperada: comprobando tráfico"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Current APN"
+msgstr "APN actual"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Current network mode"
+msgstr "Modo de red actual"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Current PIN"
+msgstr "PIN actual"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Delete all the events recorded by the watchdog? The action counters will go back to zero."
+msgstr "¿Borrar todas las incidencias registradas por el vigilante? Los contadores de acciones volverán a cero."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Disable PIN"
+msgstr "Desactivar PIN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Disabled"
+msgstr "Desactivado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Done"
+msgstr "Hecho"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Enable PIN"
+msgstr "Activar PIN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "eNB / sector"
+msgstr "eNB / sector"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Enter PIN"
+msgstr "Introducir PIN"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "estimated"
+msgstr "estimado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Event log"
+msgstr "Registro de incidencias"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Event log cleared."
+msgstr "Registro de incidencias borrado."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Every operation sends the PIN to the SIM exactly once and is never retried automatically. A wrong PIN uses up one attempt; after 3 failures the SIM is locked with the PUK."
+msgstr "Cada operación envía el PIN a la SIM una sola vez y nunca se reintenta sola. Un PIN incorrecto gasta un intento; tras 3 fallos la SIM queda bloqueada con PUK."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Excellent"
+msgstr "Excelente"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Fair"
+msgstr "Aceptable"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Forget saved PIN"
+msgstr "Olvidar PIN guardado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Good"
+msgstr "Buena"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Hide"
+msgstr "Ocultar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "History samples"
+msgstr "Muestras de histórico"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "How often the signal and the modem data are read (charts and LEDs)."
+msgstr "Cada cuánto se leen la señal y los datos del módem (gráficas y LED)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "How often the watchdog checks for traffic on wwan. Independent of the modem read interval."
+msgstr "Cada cuánto comprueba el vigilante si hay tráfico por wwan. Es independiente del intervalo de lectura del módem."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "If wwan carries no real traffic within %s, the current APN will be restored automatically. In the worst case it takes twice as long (test and rollback); if you are connected remotely you will lose access meanwhile and get it back at the end."
+msgstr "Si en %s no hay tráfico real por wwan, se restaurará automáticamente el APN actual. En el peor caso tarda el doble (prueba y vuelta atrás); si estás en remoto, perderás el acceso mientras tanto y lo recuperarás al terminar."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "If wwan carries no real traffic within %s, the current mode and bands will be restored automatically. If you are connected remotely you will lose access meanwhile and get it back at the end."
+msgstr "Si en %s no hay tráfico real por wwan, se volverá automáticamente al modo y las bandas actuales. Si estás en remoto, perderás el acceso mientras tanto y lo recuperarás al terminar."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Important: with the PIN enabled, do firmware upgrades locally (after an upgrade modem-monitor is not installed until you reinstall it, so nobody would enter the PIN)."
+msgstr "Importante: con el PIN activado, haz las actualizaciones de firmware en local (tras actualizar, modem-monitor no está instalado hasta que lo reinstalas y nadie introduciría el PIN)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "In progress"
+msgstr "En curso"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid APN (only letters, digits, dot, hyphen and underscore): nothing changed"
+msgstr "APN no válido (solo letras, números, punto, guion y guion bajo): no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid APN: only letters, digits, dot, hyphen and underscore."
+msgstr "APN no válido: solo letras, números, punto, guion y guion bajo."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid authentication: nothing changed"
+msgstr "Autenticación no válida: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid band selection (at least one, and only bands supported by the modem): nothing changed"
+msgstr "Selección de bandas no válida (al menos una y solo de las que admite el módem): no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid bands: nothing changed"
+msgstr "Bandas no válidas: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid IP type: nothing changed"
+msgstr "Tipo IP no válido: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid network mode: nothing changed"
+msgstr "Modo de red no válido: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "IP type"
+msgstr "Tipo IP"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Kept in RAM. With a 10 s interval, 720 samples = 2 hours."
+msgstr "Se guardan en RAM. Con 10 s de intervalo, 720 muestras = 2 horas."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "last read %s"
+msgstr "última lectura %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Last router reboot"
+msgstr "Último reinicio del router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Latest events (with the radio situation at that moment):"
+msgstr "Últimas incidencias (con la situación radio en ese momento):"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Lights 1 to 3 bars according to the measured RSRP (with 2 dB of hysteresis). Without network registration the first one blinks."
+msgstr "Enciende 1 a 3 barras según el RSRP medido (con 2 dB de histéresis). Sin registro en red, parpadea la primera."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Locked: asking for the PUK"
+msgstr "Bloqueada: pide el PUK"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "LTE bands"
+msgstr "Bandas LTE"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: APN changed to %s (%s, authentication %s)"
+msgstr "Gestión: APN cambiado a %s (%s, autenticación %s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: network mode %s, LTE bands %s"
+msgstr "Gestión: modo de red %s, bandas LTE %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: no traffic in %s with bands %s within %s s: previous settings restored"
+msgstr "Gestión: sin tráfico en %s con bandas %s en %s s: restaurado lo anterior"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: no traffic with APN %s within %s s: %s restored"
+msgstr "Gestión: sin tráfico con el APN %s en %s s: restaurado %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: PIN entered on the SIM (saved on the router)"
+msgstr "Gestión: PIN introducido en la SIM (guardado en el router)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: SIM PIN changed (saved on the router)"
+msgstr "Gestión: PIN de la SIM cambiado (guardado en el router)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: SIM PIN disabled (removed from the router)"
+msgstr "Gestión: PIN de la SIM desactivado (borrado del router)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Management: SIM PIN enabled (saved on the router)"
+msgstr "Gestión: PIN de la SIM activado (guardado en el router)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Maximum time waiting for real traffic on wwan after changing the APN, the network mode or the bands. If it does not arrive, the previous settings are restored. Saved with “Save & Apply”."
+msgstr "Tiempo máximo esperando tráfico real por wwan tras cambiar el APN, el modo de red o las bandas. Si no llega, se restaura lo anterior. Se guarda con «Guardar y aplicar»."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Min %s · Avg %s · Max %s %s"
+msgstr "Mín %s · Media %s · Máx %s %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Mode"
+msgstr "Modo"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Mode %s"
+msgstr "Modo %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem"
+msgstr "Módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem and SIM data"
+msgstr "Datos del módem y SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem data refreshed"
+msgstr "Datos del módem actualizados"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem management"
+msgstr "Gestión del módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem management: %s"
+msgstr "Gestión del módem: %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem not registered after restarting it: waiting for coverage (the router is not rebooted)"
+msgstr "Módem sin registro en la red tras reiniciarlo: se espera cobertura (no se reinicia el router)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Modem status read over AT commands. The data connection (wwan) is not touched."
+msgstr "Estado del módem leído por comandos AT. La conexión de datos (wwan) no se toca."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Network and cell"
+msgstr "Red y celda"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Network mode and bands"
+msgstr "Modo de red y bandas"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Network mode change"
+msgstr "Cambio de modo de red"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "New PIN"
+msgstr "PIN nuevo"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No"
+msgstr "No"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No answer"
+msgstr "Sin respuesta"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No band data yet."
+msgstr "Sin datos de bandas todavía."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No changes: the modem already has that configuration"
+msgstr "Sin cambios: el módem ya tiene esa configuración"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No changes: the modem already has that mode and those bands"
+msgstr "Sin cambios: el módem ya tiene ese modo y esas bandas"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No coverage: waiting for network registration"
+msgstr "Sin cobertura: esperando registro en la red"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No data"
+msgstr "Sin dato"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No data yet"
+msgstr "Sin datos todavía"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No data: the modem-monitor service is not running or has not made its first read yet."
+msgstr "Sin datos: el servicio modem-monitor no está en marcha o todavía no ha hecho la primera lectura."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No events recorded."
+msgstr "Sin incidencias registradas."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "no ping reply"
+msgstr "sin respuesta a ping"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No recovery after restarting the modem: reboot the router"
+msgstr "Sin recuperación tras reiniciar el módem: reiniciar el router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No recovery and rebooting the router is not allowed: the sequence will be repeated later"
+msgstr "Sin recuperación y reinicio del router no permitido: se repite la secuencia más tarde"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No recovery: repeating the sequence in %s s"
+msgstr "Sin recuperación: se repite la secuencia en %s s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic (%s/%s)"
+msgstr "Sin tráfico (%s/%s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic on wwan %s min after boot: watchdog activated"
+msgstr "Sin tráfico por wwan %s min después de arrancar: se activa la vigilancia"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic on wwan (%s failures): renew wwan"
+msgstr "Sin tráfico por wwan (%s fallos): renovar wwan"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic with %s: %s restored and the connection is back"
+msgstr "Sin tráfico con %s: se ha restaurado %s y la conexión ha vuelto"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic with %s: %s restored, but there is no traffic yet (the watchdog takes over)"
+msgstr "Sin tráfico con %s: se ha restaurado %s, pero aún no hay tráfico (sigue el vigilante)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "no traffic with the new APN: restoring the previous one"
+msgstr "sin tráfico con el APN nuevo: restaurando el anterior"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic with the new configuration: the previous one was restored and the connection is back"
+msgstr "Sin tráfico con la configuración nueva: se ha restaurado la anterior y la conexión ha vuelto"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No traffic with the new configuration: the previous one was restored, but there is no traffic yet (the watchdog takes over)"
+msgstr "Sin tráfico con la configuración nueva: se ha restaurado la anterior, pero aún no hay tráfico (sigue el vigilante)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "no traffic: restoring %s with bands %s"
+msgstr "sin tráfico: restaurando %s y bandas %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "No watchdog data."
+msgstr "Sin datos del vigilante."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "None"
+msgstr "Ninguna"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Not allowed"
+msgstr "No permitido"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Not applied"
+msgstr "No aplicado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Not registered"
+msgstr "No registrado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "now"
+msgstr "ahora"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Number stored on the SIM"
+msgstr "Número en la SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "OK"
+msgstr "OK"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Only profile 1 (data) is changed; the modem’s IMS profile is never touched. If wwan carries no real traffic with the new APN within %s, the previous one is restored automatically."
+msgstr "Solo cambia el perfil 1 (datos); el perfil IMS del módem no se toca. Si en %s no hay tráfico real por wwan con el APN nuevo, se restaura el anterior automáticamente."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "only to change it"
+msgstr "solo para cambiar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Operator"
+msgstr "Operador"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Password"
+msgstr "Contraseña"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN accepted and saved: the modem will register on the network in a few seconds"
+msgstr "PIN aceptado y guardado: el módem se registrará en la red en unos segundos"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN changed on the SIM and on the router"
+msgstr "PIN cambiado en la SIM y en el router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN disabled and removed from the router"
+msgstr "PIN desactivado y borrado del router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN enabled"
+msgstr "PIN activado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN enabled and saved on the router: it will be entered automatically at boot"
+msgstr "PIN activado y guardado en el router: se introducirá solo al arrancar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN saved on the router"
+msgstr "PIN guardado en el router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "PIN saved on the router (the SIM was not touched): it will only be used if the SIM asks for it at boot"
+msgstr "PIN guardado en el router (la SIM no se ha tocado): se usará solo si la SIM lo pide al arrancar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Poor"
+msgstr "Mala"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Previous settings restored"
+msgstr "Restaurado lo anterior"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Read again"
+msgstr "Leer de nuevo"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Read interval (s)"
+msgstr "Intervalo de lectura (s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Reading and LEDs"
+msgstr "Lectura y LED"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Ready"
+msgstr "Lista"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "reboot the router"
+msgstr "reiniciar el router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Reboot the router"
+msgstr "Reiniciar el router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "reconnecting with the new APN"
+msgstr "reconectando con el APN nuevo"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Recorded actions"
+msgstr "Acciones registradas"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Recorded actions (since %s)"
+msgstr "Acciones registradas (desde %s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Recovering: %s"
+msgstr "Recuperando: %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Recovering: %s (waiting for the result)"
+msgstr "Recuperando: %s (esperando resultado)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Refresh data"
+msgstr "Actualizar datos"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Registered (home network)"
+msgstr "Registrado (red propia)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Registered (roaming)"
+msgstr "Registrado (itinerancia)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Registration"
+msgstr "Registro"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Registration denied"
+msgstr "Registro denegado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "renew wwan"
+msgstr "renovar wwan"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "renew wwan %d · radio %d · modem %d · router %d"
+msgstr "renovar wwan %d · radio %d · módem %d · router %d"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "restart the modem"
+msgstr "reiniciar el módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "restart the modem radio"
+msgstr "reiniciar la radio del módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Rollback time (s)"
+msgstr "Tiempo de marcha atrás (s)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Save PIN without touching the SIM"
+msgstr "Guardar PIN sin tocar la SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Saved PIN"
+msgstr "PIN guardado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Saved PIN removed from the router (the SIM was not touched)"
+msgstr "PIN guardado borrado del router (la SIM no se ha tocado)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Searching for a network"
+msgstr "Buscando red"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "sent"
+msgstr "enviado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Service configuration"
+msgstr "Configuración del servicio"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Service enabled"
+msgstr "Servicio activado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Show"
+msgstr "Mostrar"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SIM"
+msgstr "SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SIM locked (%s): enter the PIN in Modem management"
+msgstr "SIM bloqueada (%s): introduce el PIN en Gestión del módem"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SIM PIN"
+msgstr "PIN de la SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SIM state"
+msgstr "Estado de la SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Starting"
+msgstr "Arrancando"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Steps: 1) renew wwan, 2) restart the modem radio, 3) restart the modem, 4) reboot the router. After each step it waits to see whether the link recovers. Without coverage (modem not registered on the network) the router is not rebooted: it waits for coverage to come back."
+msgstr "Pasos: 1) renovar wwan, 2) reiniciar la radio del módem, 3) reiniciar el módem, 4) reiniciar el router. Tras cada paso espera a ver si se recupera. Sin cobertura (módem sin registro en la red) no se reinicia el router: espera a que vuelva."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Still no traffic: full modem restart (CFUN 1,1)"
+msgstr "Sigue sin tráfico: reinicio completo del módem (CFUN 1,1)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Still no traffic: restart the modem radio (CFUN 0/1)"
+msgstr "Sigue sin tráfico: reiniciar la radio del módem (CFUN 0/1)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Technology"
+msgstr "Tecnología"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Test targets"
+msgstr "Destinos de prueba"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The 2G/3G bands and all other modem settings are kept. If wwan carries no real traffic within %s, the previous mode and bands are restored automatically."
+msgstr "Las bandas 2G/3G y el resto de ajustes del módem se conservan. Si en %s no hay tráfico real por wwan, se vuelve automáticamente al modo y las bandas anteriores."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The 4G connection (and any tunnel over it) may drop for a few seconds."
+msgstr "Puede cortarse la conexión 4G (y el túnel) unos segundos."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The APN “%s” will be applied and the modem will reconnect: the 4G connection (and any tunnel over it) will drop for a few seconds."
+msgstr "Se aplicará el APN «%s» y el módem volverá a conectarse: la conexión 4G (y el túnel) se cortará unos segundos."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The data is %d s old: the service is not updating."
+msgstr "Los datos tienen %d s de antigüedad: el servicio no está actualizando."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem does not answer AT: USB reset"
+msgstr "El módem no responde a AT: reinicio por USB"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem does not answer on %s."
+msgstr "El módem no responde en %s."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem rejected the APN: nothing changed"
+msgstr "El módem ha rechazado el APN: no se ha cambiado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem rejected the authentication: the APN stays as it was"
+msgstr "El módem ha rechazado la autenticación: el APN se queda como estaba"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem rejected the change: nothing changed"
+msgstr "El módem ha rechazado el cambio: no se ha cambiado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem will switch to “%s” with LTE bands %s."
+msgstr "El módem pasará a «%s» con las bandas LTE %s."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The modem will switch to “%s”."
+msgstr "El módem pasará a «%s»."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The new PIN must have 4 to 8 digits: nothing was sent"
+msgstr "El PIN nuevo debe tener de 4 a 8 cifras: no se ha enviado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN can only be enabled with the SIM ready and the PIN disabled: nothing was sent"
+msgstr "Solo se puede activar con la SIM lista y el PIN desactivado: no se ha enviado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN is already disabled: nothing was sent"
+msgstr "El PIN ya está desactivado: no se ha enviado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN is sent only once: if it is wrong one attempt is used up (after 3 failures the SIM asks for the PUK)."
+msgstr "El PIN se envía una sola vez: si es incorrecto se gasta un intento (tras 3 fallos la SIM pide el PUK)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN must be enabled to change it: nothing was sent"
+msgstr "Para cambiar el PIN tiene que estar activado: no se ha enviado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN must have 4 to 8 digits: nothing was sent to the SIM"
+msgstr "El PIN debe tener de 4 a 8 cifras: no se ha enviado nada a la SIM"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN saved on the router will be removed. The SIM is not touched."
+msgstr "Se borrará el PIN guardado en el router. La SIM no se toca."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN will be enabled on the SIM and saved on the router, which will enter it automatically at every boot."
+msgstr "Se activará el PIN en la SIM y quedará guardado en el router, que lo introducirá solo en cada arranque."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The PIN will be entered on the SIM and saved on the router for the next boots."
+msgstr "Se introducirá el PIN en la SIM y quedará guardado en el router para los próximos arranques."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The ping always goes out over the 4G link (usb0), never through the WireGuard tunnel. One answer is enough."
+msgstr "El ping sale siempre por el 4G (usb0), nunca por el túnel WireGuard. Basta con que responda uno."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "the service will handle it in a few seconds."
+msgstr "el servicio lo atenderá en unos segundos."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM is not asking for the PIN: nothing was sent"
+msgstr "La SIM no está pidiendo el PIN: no se ha enviado nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM PIN and the one saved on the router will be changed."
+msgstr "Se cambiará el PIN de la SIM y el guardado en el router."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM PIN will be disabled and removed from the router."
+msgstr "Se desactivará el PIN de la SIM y se borrará del router."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM rejected the current PIN (one attempt used). It will not be retried"
+msgstr "La SIM ha rechazado el PIN actual (ha gastado un intento). No se reintenta"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM rejected the PIN (one attempt used). It will not be retried"
+msgstr "La SIM ha rechazado el PIN (ha gastado un intento). No se reintenta"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM rejected the saved PIN at boot: it will not be retried until you enter it here."
+msgstr "La SIM rechazó el PIN guardado al arrancar: no se reintenta hasta que lo introduzcas aquí."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The SIM rejected the saved PIN at boot: not retried (enter it in Modem management)"
+msgstr "La SIM ha rechazado el PIN guardado al arrancar: no se reintenta (introdúcelo en Gestión del módem)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "This PIN will be saved on the router without sending it to the SIM. It will only be used if a SIM asks for a PIN at boot (a single attempt)."
+msgstr "Se guardará este PIN en el router sin enviarlo a la SIM. Solo se usará si una SIM pide PIN al arrancar (un único intento)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Tick at least one LTE band."
+msgstr "Marca al menos una banda LTE."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "ttyUSB2 recommended; it leaves ttyUSB1 free for sending AT commands by hand."
+msgstr "ttyUSB2 recomendado; deja ttyUSB1 libre para lanzar comandos AT a mano."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Type the new PIN (4 to 8 digits)."
+msgstr "Escribe el PIN nuevo (4 a 8 cifras)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Type the SIM’s current PIN (4 to 8 digits)."
+msgstr "Escribe el PIN actual de la SIM (4 a 8 cifras)."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Unknown"
+msgstr "Desconocido"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Unknown request"
+msgstr "Petición no reconocida"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "usb0 does not exist"
+msgstr "no existe usb0"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "User"
+msgstr "Usuario"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "User or password contains characters that are not allowed."
+msgstr "Usuario o contraseña con caracteres no admitidos."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "User or password contains characters that are not allowed: nothing changed"
+msgstr "Usuario o contraseña con caracteres no admitidos: no se cambia nada"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Very weak"
+msgstr "Muy débil"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "waiting for traffic with the new APN"
+msgstr "esperando tráfico con el APN nuevo"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "waiting for traffic with the new configuration"
+msgstr "esperando tráfico con la configuración nueva"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "waiting for traffic with the previous APN"
+msgstr "esperando tráfico con el APN anterior"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "waiting for traffic with the previous configuration"
+msgstr "esperando tráfico con la configuración anterior"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Warning"
+msgstr "Aviso"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Watchdog enabled"
+msgstr "Vigilante activado"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Weak"
+msgstr "Débil"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "wwan has no IP"
+msgstr "wwan sin IP"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "wwan IP"
+msgstr "IP wwan"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Yes"
+msgstr "Sí"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Yes (entered automatically at boot)"
+msgstr "Sí (se introduce solo al arrancar)"

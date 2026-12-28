@@ -1,0 +1,9 @@
+# Signing keys must never be published
+keys/
+*.key.pem
+*.pem
+# Build output
+*.apk
+*.ipk
+*.lmo
+/build/

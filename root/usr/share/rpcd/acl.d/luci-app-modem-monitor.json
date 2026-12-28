@@ -1,0 +1,40 @@
+{
+	"luci-app-modem-monitor": {
+		"description": "Grant access to modem-monitor status, configuration and modem management",
+		"read": {
+			"file": {
+				"/tmp/modem-monitor/status.json": [
+					"read"
+				],
+				"/tmp/modem-monitor/history.csv": [
+					"read"
+				],
+				"/etc/modem-monitor/events.log": [
+					"read"
+				],
+				"/tmp/modem-monitor/result.json": [
+					"read"
+				],
+				"/etc/modem-monitor/settings": [
+					"read"
+				]
+			},
+			"uci": [
+				"modem-monitor"
+			]
+		},
+		"write": {
+			"uci": [
+				"modem-monitor"
+			],
+			"file": {
+				"/etc/modem-monitor/events.log": [
+					"write"
+				],
+				"/tmp/modem-monitor/request": [
+					"write"
+				]
+			}
+		}
+	}
+}

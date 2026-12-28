@@ -1,0 +1,1041 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+#
+# modem-monitor v1.3.0
+# Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
+#
+# Reads the modem's radio status over AT commands (sms_tool) without touching
+# the data connection (wwan keeps running over usb0/RNDIS with DHCP), writes the
+# status to RAM for LuCI, drives the white:signal1..3 coverage LEDs from the
+# measured RSRP, watches that wwan carries real traffic and recovers it step by
+# step, and applies modem management requests (APN, network mode, LTE bands,
+# SIM PIN) coming from LuCI.
+#
+#   /tmp/modem-monitor/status.json      current status
+#   /tmp/modem-monitor/history.csv      ts,rsrp,rsrq,sinr,rssi
+#   /etc/modem-monitor/events.log       watchdog / management events (persistent)
+#   /etc/modem-monitor/settings         saved PIN and APN credentials (UCI, mode 600)
+#   /tmp/modem-monitor/request          management request from LuCI (deleted once read)
+#   /tmp/modem-monitor/result.json      result of the last management request
+#
+# All user-facing texts are written in English; LuCI translates them.
+#
+# AT commands used (verified on this modem):
+#   +CESQ        RSSI(1) RSRQ(5) RSRP(6)  - 3GPP 27.007 encoding
+#   ^HCSQ?       field 7 = SINR (-20 + n*0.2 dB, Huawei scale, estimated)
+#   *BANDIND?    LTE band in use
+#   +COPS?       PLMN and access technology
+#   +CEREG?      registration, TAC and Cell ID (needs +CEREG=2)
+#   +CPIN?       SIM state                  +CPIN="pin"  enter PIN
+#   +CLCK="SC"   PIN lock (2 = query, 1/0 = enable/disable)
+#   +CPWD="SC"   change PIN
+#   +CGDCONT     APN of context 1 (context 8, IMS, is never touched)
+#   *AUTHREQ     APN user/password (the modem does not allow reading them back)
+#   ^SYSCFGEX    network mode: "00" automatic, "02" 3G only, "03" 4G only;
+#                field 5 = LTE band mask (bit n-1 = band n)
+#   +CGSN +CIMI *ICCID? +CNUM   IMEI, IMSI, ICCID and number stored on the SIM
+#   +CFUN=0/1    radio off / on                         (watchdog, step 2)
+#   +CFUN=1,1    full modem restart                     (watchdog, step 3)
+#
+# Watchdog:
+#   Every wd_interval s it checks how many bytes usb0 has received. If almost no
+#   traffic came in, it pings the test targets THROUGH usb0 (never through a
+#   tunnel); one answer is enough. After N failures in a row it acts in steps
+#   and, after each step, waits to see whether the link recovers before moving
+#   on to the next one:
+#     1. renew wwan              (ifup wwan)
+#     2. restart the radio       (AT+CFUN=0 / AT+CFUN=1 + ifup wwan)
+#     3. full modem restart      (AT+CFUN=1,1; USB reset if AT does not answer)
+#     4. reboot the router       (optional; only if the modem does not answer AT
+#                                 or is registered and still carries no data)
+#   If the modem answers but is NOT registered (no coverage) the router is not
+#   rebooted: the watchdog waits for the registration to come back.
+#
+# Modem management:
+#   APN, network mode and LTE band changes are applied with automatic rollback:
+#   if wwan carries no real traffic within mgmt_wait s, the previous modem
+#   configuration is restored. If the SIM asks for a PIN at boot and one is
+#   saved, it is entered exactly once; if it is rejected it is never retried
+#   (no attempts are wasted and the PUK is never reached). With a SIM without
+#   PIN nothing is done.
+#
+# See CHANGELOG.md for the version history.
+
+. /lib/functions.sh
+
+OUT=/tmp/modem-monitor
+STATUS=$OUT/status.json
+HIST=$OUT/history.csv
+EVDIR=/etc/modem-monitor
+EVLOG=$EVDIR/events.log
+EVMAX=50
+LEDDIR=/sys/class/leds
+HYST=2          # hysteresis in dB before changing the LED level
+
+# Watchdog: internal constants
+WD_RX_MIN=1500      # bytes received per check that count as "traffic"
+WD_BOOT_MAX=300     # max. s to wait at boot if wwan never gets traffic
+WD_GRACE1=60        # s to wait after renewing wwan
+WD_GRACE2=90        # s to wait after restarting the radio
+WD_GRACE3=150       # s to wait after restarting the modem
+WD_COOLDOWN=300     # s to wait before repeating the sequence if rebooting the router is not allowed
+WD_USB_VENDOR=2dee  # MeiG
+
+# Modem management
+SETDIR=/etc/modem-monitor       # own UCI config: $SETDIR/settings
+REQ=$OUT/request
+RES=$OUT/result.json
+SIM_WAIT=60         # max. s to wait for the SIM to answer at boot
+
+config_load modem-monitor
+config_get DEV main device /dev/ttyUSB2
+config_get INTERVAL main interval 10
+config_get_bool LEDS main leds 1
+config_get T3 main led_rsrp_3 -90
+config_get T2 main led_rsrp_2 -105
+config_get T1 main led_rsrp_1 -115
+config_get HMAX main history 720
+config_get_bool WD main wd_enabled 1
+config_get WD_TARGETS main wd_targets "1.1.1.1 8.8.8.8"
+config_get WD_INTERVAL main wd_interval 5
+config_get WD_FAILS main wd_fails 3
+config_get_bool WD_REBOOT main wd_reboot 1
+config_get APPLY_WAIT main mgmt_wait 120   # max. s waiting for real traffic after a change
+
+mkdir -p "$OUT" "$EVDIR"
+
+LVL=-1          # current coverage level 0..3 (-1 = not computed)
+LEDSTATE=""     # last state applied to the LEDs
+MODEL=""
+FW=""
+APN=""
+LOOP=0
+LAST_READ=""    # uptime of the last modem read
+
+# Management data (read at start, every 30 reads and after each change)
+IMEI=""; IMSI=""; ICCID=""; CNUM=""; PDP=""; MODE=""; SYSCFG=""; PINLOCK=""
+LTEBANDS=""; LTECAP=""
+PIN_SAVED=false; PIN_FAILED=false; AUTH=0; AUSER=""
+REQ_BUSY=0      # 1 while a management request runs (2 if it reconnects)
+
+# Watchdog state
+START_TS=$(cut -d. -f1 /proc/uptime)   # uptime (monotonic)
+WD_LAST_RX=""
+WD_FAILCNT=0
+WD_STEP=0           # 0 normal, 1..3 step applied, 9 waiting for coverage, 8 cooldown
+WD_STEP_TS=0        # uptime when the last step was applied
+WD_STATE="Starting"
+WD_BOOTING=1        # 1 until real wwan traffic is measured after boot
+WD_LAST=""
+C_RENEW=0; C_RADIO=0; C_MODEM=0
+
+log() { logger -t modem-monitor "$*"; }
+
+# ---------------------------------------------------------------- AT
+# Runs an AT command with a 4 s limit and prints the answer without \r.
+# The kill timer is detached from the output (if it inherited it,
+# "$(at_cmd ...)" would always wait the full 4 s) and its sleep is stopped
+# when it is cancelled.
+at_cmd() {
+	local tmp="$OUT/.at.$$" p w
+	sms_tool -d "$DEV" at "$1" > "$tmp" 2>/dev/null &
+	p=$!
+	( sleep 4 & s=$!; trap 'kill $s 2>/dev/null; exit 0' TERM; wait $s; kill $p 2>/dev/null ) \
+		> /dev/null 2>&1 < /dev/null &
+	w=$!
+	wait $p 2>/dev/null
+	kill $w 2>/dev/null
+	wait $w 2>/dev/null
+	tr -d '\r' < "$tmp"
+	rm -f "$tmp"
+}
+
+# Same as at_cmd but without a subshell: leaves the answer in AT_OUT and the
+# result in AT_RC (0 = the modem answered OK). Used for write operations.
+at_run() {
+	local tmp="$OUT/.at.$$" p w
+	sms_tool -d "$DEV" at "$1" > "$tmp" 2>/dev/null &
+	p=$!
+	( sleep 4 & s=$!; trap 'kill $s 2>/dev/null; exit 0' TERM; wait $s; kill $p 2>/dev/null ) \
+		> /dev/null 2>&1 < /dev/null &
+	w=$!
+	wait $p 2>/dev/null
+	AT_RC=$?
+	kill $w 2>/dev/null
+	wait $w 2>/dev/null
+	AT_OUT=$(tr -d '\r' < "$tmp")
+	rm -f "$tmp"
+}
+
+init_modem() {
+	at_cmd 'AT+CEREG=2' > /dev/null
+	local ati
+	ati=$(at_cmd 'ATI')
+	MODEL=$(echo "$ati" | sed -n 's/^Model: *//p' | head -1)
+	FW=$(echo "$ati" | sed -n 's/^Revision: *//p' | head -1)
+	[ -n "$MODEL" ] && log "modem $MODEL ($FW) on $DEV"
+}
+
+read_apn() {
+	local l
+	l=$(at_cmd 'AT+CGDCONT?' | grep '^+CGDCONT: *1,' | head -1)
+	PDP=$(echo "$l" | sed -n 's/^+CGDCONT: *1,"\([^"]*\)".*/\1/p')
+	APN=$(echo "$l" | sed -n 's/^+CGDCONT: *1,"[^"]*","\([^"]*\)".*/\1/p')
+}
+
+read_mgmt() {
+	read_apn
+	[ -n "$IMEI" ] || IMEI=$(at_cmd 'AT+CGSN' | grep -E '^[0-9]{14,16}$' | head -1)
+	IMSI=$(at_cmd 'AT+CIMI' | grep -E '^[0-9]{10,16}$' | head -1)
+	ICCID=$(at_cmd 'AT*ICCID?' | sed -n 's/^\*ICCID: *//p' | head -1)
+	CNUM=$(at_cmd 'AT+CNUM' | sed -n 's/^+CNUM: *"[^"]*","\([^"]*\)".*/\1/p' | head -1)
+	SYSCFG=$(at_cmd 'AT^SYSCFGEX?' | sed -n 's/^\^SYSCFGEX: *//p' | head -1)
+	MODE=$(echo "$SYSCFG" | sed -n 's/^"\([0-9]*\)".*/\1/p')
+	LTEBANDS=$(echo "$SYSCFG" | awk -F, '{print toupper($5)}')
+	# LTE bands supported by the modem (fifth group of the =? answer)
+	[ -n "$LTECAP" ] || LTECAP=$(at_cmd 'AT^SYSCFGEX=?' | sed -n 's/^\^SYSCFGEX: *//p' | head -1 | \
+		grep -o '([^)]*)' | sed -n 5p | tr -d '()' | tr 'a-f' 'A-F')
+	PINLOCK=$(at_cmd 'AT+CLCK="SC",2' | sed -n 's/^+CLCK: *\([0-9]\).*/\1/p' | head -1)
+	[ -n "$(set_get sim.pin)" ] && PIN_SAVED=true || PIN_SAVED=false
+	[ "$(set_get sim.failed)" = 1 ] && PIN_FAILED=true || PIN_FAILED=false
+	AUTH=$(set_get apn.auth); AUTH=${AUTH:-0}
+	AUSER=$(set_get apn.user)
+}
+
+# ---------------------------------------------------------------- own settings
+# UCI in /etc/modem-monitor/settings (outside /etc/config, so changing it does
+# not restart the service). Written only by this service; LuCI reads it to
+# show the saved PIN/password on request.
+set_get() { uci -q -c "$SETDIR" get "settings.$1"; }
+set_put() {
+	[ -f "$SETDIR/settings" ] || { : > "$SETDIR/settings"; chmod 600 "$SETDIR/settings"; }
+	uci -q -c "$SETDIR" get "settings.${1%%.*}" > /dev/null || uci -q -c "$SETDIR" set "settings.${1%%.*}=${1%%.*}"
+	if [ -n "$2" ]; then
+		uci -q -c "$SETDIR" set "settings.$1=$2"
+	else
+		uci -q -c "$SETDIR" delete "settings.$1"
+	fi
+	uci -q -c "$SETDIR" commit settings
+}
+
+# ---------------------------------------------------------------- texts
+operator_name() {
+	case "$1" in
+		21401|21406) echo "Vodafone" ;;
+		21403|21409) echo "Orange" ;;
+		21404) echo "Yoigo" ;;
+		21405|21407) echo "Movistar" ;;
+		21408) echo "Euskaltel" ;;
+		21419) echo "Simyo" ;;
+		21422) echo "Digi" ;;
+		"") echo "" ;;
+		*) echo "$1" ;;
+	esac
+}
+
+band_txt() {
+	case "$1" in
+		1) echo "B1 (2100 MHz)" ;;
+		3) echo "B3 (1800 MHz)" ;;
+		5) echo "B5 (850 MHz)" ;;
+		7) echo "B7 (2600 MHz)" ;;
+		8) echo "B8 (900 MHz)" ;;
+		20) echo "B20 (800 MHz)" ;;
+		28) echo "B28 (700 MHz)" ;;
+		38) echo "B38 (2600 MHz TDD)" ;;
+		40) echo "B40 (2300 MHz TDD)" ;;
+		"") echo "" ;;
+		*) echo "B$1" ;;
+	esac
+}
+
+reg_txt() {
+	case "$1" in
+		0) echo "Not registered" ;;
+		1) echo "Registered (home network)" ;;
+		2) echo "Searching for a network" ;;
+		3) echo "Registration denied" ;;
+		5) echo "Registered (roaming)" ;;
+		"") echo "No answer" ;;
+		*) echo "Unknown" ;;
+	esac
+}
+
+act_txt() {
+	case "$1" in
+		0|1|3) echo "2G" ;;
+		2|4|5|6) echo "3G" ;;
+		7) echo "4G LTE" ;;
+		"") echo "" ;;
+		*) echo "AcT $1" ;;
+	esac
+}
+
+mode_txt() {
+	case "$1" in
+		00) echo "Automatic" ;;
+		02) echo "3G only" ;;
+		03) echo "4G only" ;;
+		"") echo "" ;;
+		*) echo "Mode $1" ;;
+	esac
+}
+
+# Hexadecimal LTE band mask -> "B1 B3 B20"
+bands_txt() {
+	local v i=0 out=""
+	[ -n "$1" ] || return 0
+	v=$((0x$1))
+	while [ "$v" -gt 0 ] && [ "$i" -lt 64 ]; do
+		[ $((v & 1)) -eq 1 ] && out="$out B$((i + 1))"
+		v=$((v >> 1)); i=$((i + 1))
+	done
+	echo "${out# }"
+}
+
+auth_txt() {
+	case "$1" in
+		1) echo "PAP" ;;
+		2) echo "CHAP" ;;
+		*) echo "None" ;;
+	esac
+}
+
+# ---------------------------------------------------------------- LED
+led_set() {
+	# $1 led, $2 on|off|blink
+	local d="$LEDDIR/$1"
+	[ -d "$d" ] || return 0
+	case "$2" in
+		blink)
+			echo timer > "$d/trigger"
+			echo 500 > "$d/delay_on" 2>/dev/null
+			echo 500 > "$d/delay_off" 2>/dev/null
+			;;
+		on)
+			echo none > "$d/trigger"
+			cat "$d/max_brightness" > "$d/brightness"
+			;;
+		*)
+			echo none > "$d/trigger"
+			echo 0 > "$d/brightness"
+			;;
+	esac
+}
+
+apply_leds() {
+	# $1 = 0..3 | blink | off   (only writes when it changes)
+	[ "$1" = "$LEDSTATE" ] && return 0
+	LEDSTATE="$1"
+	case "$1" in
+		blink)
+			led_set white:signal1 blink
+			led_set white:signal2 off
+			led_set white:signal3 off
+			;;
+		off)
+			led_set white:signal1 off
+			led_set white:signal2 off
+			led_set white:signal3 off
+			;;
+		*)
+			local i
+			for i in 1 2 3; do
+				if [ "$i" -le "$1" ]; then
+					led_set white:signal$i on
+				else
+					led_set white:signal$i off
+				fi
+			done
+			;;
+	esac
+}
+
+level_for() {
+	# $1 rsrp, $2 offset (hysteresis)
+	if [ "$1" -ge $((T3 + $2)) ]; then echo 3
+	elif [ "$1" -ge $((T2 + $2)) ]; then echo 2
+	elif [ "$1" -ge $((T1 + $2)) ]; then echo 1
+	else echo 0
+	fi
+}
+
+# ---------------------------------------------------------------- watchdog
+# Stores an event together with the current radio situation (persistent).
+wd_event() {
+	local line
+	line="$(date '+%Y-%m-%d %H:%M:%S') $1 [band $(band_txt "$BAND" | sed 's/ (.*//') RSRP ${RSRP:-?} RSRQ ${RSRQ:-?} SINR ${SINR:-?} reg ${REG:-?}]"
+	WD_LAST="$line"
+	log "watchdog: $1"
+	echo "$line" >> "$EVLOG"
+	if [ "$(wc -l < "$EVLOG")" -gt "$EVMAX" ]; then
+		tail -n "$EVMAX" "$EVLOG" > "$EVLOG.tmp" && mv "$EVLOG.tmp" "$EVLOG"
+	fi
+}
+
+wd_step_name() {
+	case "$1" in
+		1) echo "renew wwan" ;;
+		2) echo "restart the modem radio" ;;
+		3) echo "restart the modem" ;;
+		4) echo "reboot the router" ;;
+	esac
+}
+
+wd_grace() {
+	case "$1" in
+		1) echo $WD_GRACE1 ;;
+		2) echo $WD_GRACE2 ;;
+		*) echo $WD_GRACE3 ;;
+	esac
+}
+
+# USB reset (deauthorize / authorize the modem device)
+wd_usb_reset() {
+	local d
+	for d in /sys/bus/usb/devices/*; do
+		[ "$(cat "$d/idVendor" 2>/dev/null)" = "$WD_USB_VENDOR" ] || continue
+		[ -w "$d/authorized" ] || continue
+		echo 0 > "$d/authorized"
+		sleep 2 & wait $!
+		echo 1 > "$d/authorized"
+		return 0
+	done
+	return 1
+}
+
+# Is there real traffic on wwan? (received bytes or, failing that, ping via usb0)
+wd_link_ok() {
+	local rx delta t
+	rx=$(cat /sys/class/net/usb0/statistics/rx_bytes 2>/dev/null)
+	[ -n "$rx" ] || { WD_LAST_RX=""; return 1; }
+	if [ -n "$WD_LAST_RX" ]; then
+		delta=$((rx - WD_LAST_RX))
+		WD_LAST_RX=$rx
+		[ "$delta" -ge "$WD_RX_MIN" ] && return 0
+	else
+		WD_LAST_RX=$rx
+	fi
+	for t in $WD_TARGETS; do
+		ping -c 1 -W 2 -I usb0 "$t" > /dev/null 2>&1 && return 0
+	done
+	return 1
+}
+
+wd_do_step() {
+	WD_STEP=$1
+	WD_STEP_TS=$MONO
+	case "$1" in
+		1)
+			C_RENEW=$((C_RENEW + 1))
+			wd_event "No traffic on wwan ($WD_FAILCNT failures): renew wwan"
+			ifup wwan
+			;;
+		2)
+			C_RADIO=$((C_RADIO + 1))
+			wd_event "Still no traffic: restart the modem radio (CFUN 0/1)"
+			at_cmd 'AT+CFUN=0' > /dev/null
+			sleep 3 & wait $!
+			at_cmd 'AT+CFUN=1' > /dev/null
+			ifup wwan
+			;;
+		3)
+			C_MODEM=$((C_MODEM + 1))
+			if [ "$OK" = true ]; then
+				wd_event "Still no traffic: full modem restart (CFUN 1,1)"
+				at_cmd 'AT+CFUN=1,1' > /dev/null
+			else
+				wd_event "The modem does not answer AT: USB reset"
+				wd_usb_reset || log "watchdog: modem not found on USB"
+			fi
+			;;
+		4)
+			wd_event "No recovery after restarting the modem: reboot the router"
+			sync
+			reboot
+			;;
+	esac
+	WD_STATE="Recovering: $(wd_step_name "$1")"
+}
+
+wd_check() {
+	MONO=$(cut -d. -f1 /proc/uptime)
+	local registered=0 link=0 why
+	{ [ "$REG" = 1 ] || [ "$REG" = 5 ]; } && registered=1
+
+	if [ "$WD" != 1 ]; then
+		WD_STATE="Disabled"
+		return 0
+	fi
+
+	# Measured once per check (received bytes or ping via usb0)
+	wd_link_ok && link=1
+
+	# SIM locked (asks for PIN or PUK): without the PIN there is no network and
+	# restarting things does not help, so the watchdog does nothing
+	case "$SIM" in
+		"SIM PIN"|"SIM PUK")
+			if [ "$link" = 0 ]; then
+				WD_FAILCNT=0
+				WD_STATE="SIM locked ($SIM): enter the PIN in Modem management"
+				return 0
+			fi
+			;;
+	esac
+
+	# Boot: no action until real wwan traffic is measured (max. WD_BOOT_MAX)
+	if [ "$WD_BOOTING" = 1 ]; then
+		if [ "$link" = 1 ]; then
+			WD_BOOTING=0
+			log "watchdog: wwan has traffic, watchdog active"
+		elif [ $((MONO - START_TS)) -lt "$WD_BOOT_MAX" ]; then
+			if [ ! -d /sys/class/net/usb0 ]; then
+				why="usb0 does not exist"
+			elif [ -z "$WANIP" ]; then
+				why="wwan has no IP"
+			else
+				why="no ping reply"
+			fi
+			WD_STATE="Boot: waiting for wwan to come up ($why)"
+			return 0
+		else
+			WD_BOOTING=0
+			wd_event "No traffic on wwan $((WD_BOOT_MAX / 60)) min after boot: watchdog activated"
+		fi
+	fi
+
+	if [ "$link" = 1 ]; then
+		if [ "$WD_STEP" -ne 0 ]; then
+			case "$WD_STEP" in
+				1|2|3) wd_event "Connection recovered after: $(wd_step_name "$WD_STEP")" ;;
+				9) wd_event "Connection recovered when coverage came back" ;;
+				*) wd_event "Connection recovered" ;;
+			esac
+		fi
+		WD_STEP=0
+		WD_FAILCNT=0
+		WD_STATE="OK"
+		return 0
+	fi
+
+	WD_FAILCNT=$((WD_FAILCNT + 1))
+
+	case "$WD_STEP" in
+		0)
+			if [ "$WD_FAILCNT" -lt "$WD_FAILS" ]; then
+				WD_STATE="No traffic ($WD_FAILCNT/$WD_FAILS)"
+			else
+				wd_do_step 1
+			fi
+			;;
+		1|2|3)
+			if [ $((MONO - WD_STEP_TS)) -lt "$(wd_grace "$WD_STEP")" ]; then
+				WD_STATE="Recovering: $(wd_step_name "$WD_STEP") (waiting for the result)"
+				return 0
+			fi
+			if [ "$WD_STEP" -lt 3 ]; then
+				wd_do_step $((WD_STEP + 1))
+				return 0
+			fi
+			# Step 3 exhausted: decide whether to reboot the router
+			if [ "$OK" = true ] && [ "$registered" = 0 ]; then
+				WD_STEP=9
+				WD_STEP_TS=$MONO
+				WD_STATE="No coverage: waiting for network registration"
+				wd_event "Modem not registered after restarting it: waiting for coverage (the router is not rebooted)"
+			elif [ "$WD_REBOOT" = 1 ]; then
+				wd_do_step 4
+			else
+				WD_STEP=8
+				WD_STEP_TS=$MONO
+				WD_STATE="No recovery: repeating the sequence in $WD_COOLDOWN s"
+				wd_event "No recovery and rebooting the router is not allowed: the sequence will be repeated later"
+			fi
+			;;
+		8)
+			if [ $((MONO - WD_STEP_TS)) -ge "$WD_COOLDOWN" ]; then
+				wd_do_step 1
+			else
+				WD_STATE="No recovery: repeating the sequence in $((WD_COOLDOWN - MONO + WD_STEP_TS)) s"
+			fi
+			;;
+		9)
+			if [ "$registered" = 1 ]; then
+				# coverage is back but no traffic: start over
+				WD_STEP=0
+				WD_FAILCNT=0
+				WD_STATE="Coverage recovered: checking traffic"
+			else
+				WD_STATE="No coverage: waiting for network registration"
+			fi
+			;;
+	esac
+}
+
+# ---------------------------------------------------------------- management
+# Result of the running request (read by LuCI)
+res_write() {
+	printf '{"id":"%s","action":"%s","state":"%s","msg":"%s","ts":%s}\n' \
+		"$(js "$RQ_ID")" "$(js "$RQ_ACT")" "$1" "$(js "$2")" "$(date +%s)" \
+		> "$RES.tmp" && mv "$RES.tmp" "$RES"
+}
+
+progress() {
+	res_write running "$1"
+	WD_STATE="Modem management: $1"
+	NOW=$(date +%s)
+	write_status
+}
+
+# Waits for real wwan traffic (same criterion as the watchdog). $1 s max.
+link_wait() {
+	local t0 t
+	t0=$(cut -d. -f1 /proc/uptime)
+	WD_LAST_RX=""
+	while :; do
+		sleep 5 & wait $!
+		t=$(( $(cut -d. -f1 /proc/uptime) - t0 ))
+		wd_link_ok && return 0
+		[ "$t" -ge "$1" ] && return 1
+		progress "$2 ($t s of $1)"
+	done
+}
+
+# Reconnect to the network with the current modem configuration
+reattach() {
+	at_run 'AT+CFUN=0'
+	sleep 3 & wait $!
+	at_run 'AT+CFUN=1'
+	ifup wwan
+}
+
+valid() {
+	# $1 type, $2 value
+	case "$1" in
+		apn)  echo "$2" | grep -qE '^[A-Za-z0-9._-]{1,63}$' ;;
+		cred) echo "$2" | grep -qE '^[A-Za-z0-9@._+-]{0,64}$' ;;
+		pin)  echo "$2" | grep -qE '^[0-9]{4,8}$' ;;
+	esac
+}
+
+req_apn() {
+	local o_apn o_pdp o_auth o_user o_pass
+	case "$RQ_PDP" in IP|IPV4V6) ;; *) res_write error "Invalid IP type: nothing changed"; return ;; esac
+	case "$RQ_AUTH" in 0|1|2) ;; *) res_write error "Invalid authentication: nothing changed"; return ;; esac
+	[ "$RQ_AUTH" = 0 ] && { RQ_USER=""; RQ_PASS=""; }
+	valid apn "$RQ_APN" || { res_write error "Invalid APN (only letters, digits, dot, hyphen and underscore): nothing changed"; return; }
+	valid cred "$RQ_USER" && valid cred "$RQ_PASS" || { res_write error "User or password contains characters that are not allowed: nothing changed"; return; }
+
+	read_apn
+	o_apn=$APN; o_pdp=$PDP
+	o_auth=$(set_get apn.auth); o_auth=${o_auth:-0}
+	o_user=$(set_get apn.user); o_pass=$(set_get apn.pass)
+	if [ -z "$o_apn" ] || [ -z "$o_pdp" ]; then
+		res_write error "Could not read the current APN from the modem: nothing changed"
+		return
+	fi
+	if [ "$RQ_APN" = "$o_apn" ] && [ "$RQ_PDP" = "$o_pdp" ] && [ "$RQ_AUTH" = "$o_auth" ] && \
+	   [ "$RQ_USER" = "$o_user" ] && [ "$RQ_PASS" = "$o_pass" ]; then
+		res_write ok "No changes: the modem already has that configuration"
+		return
+	fi
+
+	progress "applying APN $RQ_APN"
+	at_run "AT+CGDCONT=1,\"$RQ_PDP\",\"$RQ_APN\""
+	if [ "$AT_RC" != 0 ]; then
+		res_write error "The modem rejected the APN: nothing changed"
+		return
+	fi
+	at_run "AT*AUTHREQ=1,$RQ_AUTH,\"$RQ_USER\",\"$RQ_PASS\""
+	if [ "$AT_RC" != 0 ]; then
+		at_run "AT+CGDCONT=1,\"$o_pdp\",\"$o_apn\""
+		res_write error "The modem rejected the authentication: the APN stays as it was"
+		return
+	fi
+
+	REQ_BUSY=2
+	progress "reconnecting with the new APN"
+	reattach
+	if link_wait "$APPLY_WAIT" "waiting for traffic with the new APN"; then
+		set_put apn.auth "$RQ_AUTH"
+		set_put apn.user "$RQ_USER"
+		set_put apn.pass "$RQ_PASS"
+		wd_event "Management: APN changed to $RQ_APN ($RQ_PDP, authentication $(auth_txt "$RQ_AUTH"))"
+		res_write ok "APN applied: wwan has traffic with $RQ_APN"
+	else
+		progress "no traffic with the new APN: restoring the previous one"
+		at_run "AT+CGDCONT=1,\"$o_pdp\",\"$o_apn\""
+		at_run "AT*AUTHREQ=1,$o_auth,\"$o_user\",\"$o_pass\""
+		reattach
+		wd_event "Management: no traffic with APN $RQ_APN within $APPLY_WAIT s: $o_apn restored"
+		if link_wait "$APPLY_WAIT" "waiting for traffic with the previous APN"; then
+			res_write restored "No traffic with $RQ_APN: $o_apn restored and the connection is back"
+		else
+			res_write restored "No traffic with $RQ_APN: $o_apn restored, but there is no traffic yet (the watchdog takes over)"
+		fi
+	fi
+	read_apn
+}
+
+req_mode() {
+	local o_mode o_bands n cap nb new old
+	case "$RQ_MODE" in 00|02|03) ;; *) res_write error "Invalid network mode: nothing changed"; return ;; esac
+	read_mgmt
+	o_mode=$MODE; o_bands=$LTEBANDS
+	if [ -z "$o_mode" ] || [ -z "$SYSCFG" ] || [ -z "$o_bands" ]; then
+		res_write error "Could not read the current network mode: nothing changed"
+		return
+	fi
+	# LTE bands: empty = current ones. Only bands supported by the modem are accepted.
+	nb=$o_bands
+	if [ -n "$RQ_BANDS" ]; then
+		echo "$RQ_BANDS" | grep -qE '^[0-9A-Fa-f]{1,16}$' || { res_write error "Invalid bands: nothing changed"; return; }
+		if [ -z "$LTECAP" ]; then
+			res_write error "Could not read which bands the modem supports: nothing changed"
+			return
+		fi
+		n=$((0x$RQ_BANDS)); cap=$((0x$LTECAP))
+		if [ "$n" -eq 0 ] || [ $((n & ~cap)) -ne 0 ]; then
+			res_write error "Invalid band selection (at least one, and only bands supported by the modem): nothing changed"
+			return
+		fi
+		nb=$(printf '%X' "$n")
+	fi
+	if [ "$RQ_MODE" = "$o_mode" ] && [ $((0x$nb)) -eq $((0x$o_bands)) ]; then
+		res_write ok "No changes: the modem already has that mode and those bands"
+		return
+	fi
+	# All other fields (2G/3G bands, roaming...) are kept as they are
+	new=$(echo "$SYSCFG" | awk -F, -v OFS=, -v m="\"$RQ_MODE\"" -v b="$nb" '{$1=m; $5=b; print}')
+	old=$SYSCFG
+
+	progress "applying $(mode_txt "$RQ_MODE") with bands $(bands_txt "$nb")"
+	at_run "AT^SYSCFGEX=$new"
+	if [ "$AT_RC" != 0 ]; then
+		res_write error "The modem rejected the change: nothing changed"
+		return
+	fi
+
+	REQ_BUSY=2
+	sleep 5 & wait $!
+	ifup wwan
+	if link_wait "$APPLY_WAIT" "waiting for traffic with the new configuration"; then
+		wd_event "Management: network mode $(mode_txt "$RQ_MODE"), LTE bands $(bands_txt "$nb")"
+		res_write ok "Applied: wwan has traffic in $(mode_txt "$RQ_MODE") with bands $(bands_txt "$nb")"
+	else
+		progress "no traffic: restoring $(mode_txt "$o_mode") with bands $(bands_txt "$o_bands")"
+		at_run "AT^SYSCFGEX=$old"
+		sleep 5 & wait $!
+		ifup wwan
+		wd_event "Management: no traffic in $(mode_txt "$RQ_MODE") with bands $(bands_txt "$nb") within $APPLY_WAIT s: previous settings restored"
+		if link_wait "$APPLY_WAIT" "waiting for traffic with the previous configuration"; then
+			res_write restored "No traffic with the new configuration: the previous one was restored and the connection is back"
+		else
+			res_write restored "No traffic with the new configuration: the previous one was restored, but there is no traffic yet (the watchdog takes over)"
+		fi
+	fi
+	read_mgmt
+}
+
+# PIN: every operation makes a single attempt; it is never retried automatically
+req_pin() {
+	valid pin "$RQ_PIN" || { [ "$RQ_ACT" = pin_forget ] || { res_write error "The PIN must have 4 to 8 digits: nothing was sent to the SIM"; return; }; }
+	SIM=$(at_cmd 'AT+CPIN?' | sed -n 's/^+CPIN: *//p' | head -1)
+	PINLOCK=$(at_cmd 'AT+CLCK="SC",2' | sed -n 's/^+CLCK: *\([0-9]\).*/\1/p' | head -1)
+
+	case "$RQ_ACT" in
+		pin_enable)
+			if [ "$SIM" != READY ] || [ "$PINLOCK" != 0 ]; then
+				res_write error "The PIN can only be enabled with the SIM ready and the PIN disabled: nothing was sent"
+				return
+			fi
+			at_run "AT+CLCK=\"SC\",1,\"$RQ_PIN\""
+			if [ "$AT_RC" = 0 ]; then
+				set_put sim.pin "$RQ_PIN"; set_put sim.failed ""
+				wd_event "Management: SIM PIN enabled (saved on the router)"
+				res_write ok "PIN enabled and saved on the router: it will be entered automatically at boot"
+			else
+				res_write error "The SIM rejected the PIN (one attempt used). It will not be retried"
+			fi
+			;;
+		pin_disable)
+			if [ "$PINLOCK" != 1 ]; then
+				res_write error "The PIN is already disabled: nothing was sent"
+				return
+			fi
+			at_run "AT+CLCK=\"SC\",0,\"$RQ_PIN\""
+			if [ "$AT_RC" = 0 ]; then
+				set_put sim.pin ""; set_put sim.failed ""
+				wd_event "Management: SIM PIN disabled (removed from the router)"
+				res_write ok "PIN disabled and removed from the router"
+			else
+				res_write error "The SIM rejected the PIN (one attempt used). It will not be retried"
+			fi
+			;;
+		pin_change)
+			if [ "$PINLOCK" != 1 ]; then
+				res_write error "The PIN must be enabled to change it: nothing was sent"
+				return
+			fi
+			valid pin "$RQ_NEW" || { res_write error "The new PIN must have 4 to 8 digits: nothing was sent"; return; }
+			at_run "AT+CPWD=\"SC\",\"$RQ_PIN\",\"$RQ_NEW\""
+			if [ "$AT_RC" = 0 ]; then
+				set_put sim.pin "$RQ_NEW"; set_put sim.failed ""
+				wd_event "Management: SIM PIN changed (saved on the router)"
+				res_write ok "PIN changed on the SIM and on the router"
+			else
+				res_write error "The SIM rejected the current PIN (one attempt used). It will not be retried"
+			fi
+			;;
+		pin_enter)
+			if [ "$SIM" != "SIM PIN" ]; then
+				res_write error "The SIM is not asking for the PIN: nothing was sent"
+				return
+			fi
+			at_run "AT+CPIN=\"$RQ_PIN\""
+			if [ "$AT_RC" = 0 ]; then
+				set_put sim.pin "$RQ_PIN"; set_put sim.failed ""
+				wd_event "Management: PIN entered on the SIM (saved on the router)"
+				res_write ok "PIN accepted and saved: the modem will register on the network in a few seconds"
+				REQ_BUSY=2
+			else
+				res_write error "The SIM rejected the PIN (one attempt used). It will not be retried"
+			fi
+			;;
+		pin_save)
+			set_put sim.pin "$RQ_PIN"; set_put sim.failed ""
+			res_write ok "PIN saved on the router (the SIM was not touched): it will only be used if the SIM asks for it at boot"
+			;;
+		pin_forget)
+			set_put sim.pin ""; set_put sim.failed ""
+			res_write ok "Saved PIN removed from the router (the SIM was not touched)"
+			;;
+	esac
+	read_mgmt
+}
+
+# Handles a request from LuCI (JSON file in /tmp, deleted once read)
+do_request() {
+	mv "$REQ" "$REQ.work" 2>/dev/null || return 0
+	RQ_ID=""; RQ_ACT=""; RQ_APN=""; RQ_PDP=""; RQ_AUTH=""; RQ_USER=""; RQ_PASS=""; RQ_MODE=""; RQ_BANDS=""; RQ_PIN=""; RQ_NEW=""
+	eval "$(jsonfilter -i "$REQ.work" -e 'RQ_ID=@.id' -e 'RQ_ACT=@.action' -e 'RQ_APN=@.apn' \
+		-e 'RQ_PDP=@.pdp' -e 'RQ_AUTH=@.auth' -e 'RQ_USER=@.user' -e 'RQ_PASS=@.pass' \
+		-e 'RQ_MODE=@.mode' -e 'RQ_BANDS=@.bands' -e 'RQ_PIN=@.pin' -e 'RQ_NEW=@.new' 2>/dev/null)"
+	rm -f "$REQ.work"
+
+	REQ_BUSY=1
+	case "$RQ_ACT" in
+		apn) req_apn ;;
+		mode) req_mode ;;
+		pin_enable|pin_disable|pin_change|pin_enter|pin_save|pin_forget) req_pin ;;
+		refresh) read_mgmt; res_write ok "Modem data refreshed" ;;
+		*) res_write error "Unknown request" ;;
+	esac
+	# After a change that reconnects, the watchdog waits again for real traffic
+	if [ "$REQ_BUSY" = 2 ]; then
+		WD_STEP=0; WD_FAILCNT=0; WD_LAST_RX=""
+		WD_BOOTING=1; START_TS=$(cut -d. -f1 /proc/uptime)
+	fi
+	REQ_BUSY=0
+	RQ_PIN=""; RQ_NEW=""; RQ_PASS=""
+}
+
+# PIN at boot: only if the SIM asks for it and one is saved; a single attempt
+sim_boot_pin() {
+	local st="" t=0 pin
+	while [ "$t" -lt "$SIM_WAIT" ]; do
+		st=$(at_cmd 'AT+CPIN?' | sed -n 's/^+CPIN: *//p' | head -1)
+		[ -n "$st" ] && break
+		sleep 2 & wait $!
+		t=$((t + 2))
+	done
+	SIM=$st
+	[ "$st" = "SIM PIN" ] || return 0
+	pin=$(set_get sim.pin)
+	if [ -z "$pin" ]; then
+		log "the SIM asks for a PIN and none is saved"
+		return 0
+	fi
+	if [ "$(set_get sim.failed)" = 1 ]; then
+		log "the SIM asks for a PIN and the saved one was already rejected: not retried"
+		return 0
+	fi
+	at_run "AT+CPIN=\"$pin\""
+	if [ "$AT_RC" = 0 ]; then
+		log "SIM PIN entered at boot"
+	else
+		set_put sim.failed 1
+		wd_event "The SIM rejected the saved PIN at boot: not retried (enter it in Modem management)"
+	fi
+}
+
+cleanup() {
+	[ "$LEDS" = 1 ] && apply_leds off
+	rm -f "$OUT"/.at.* "$REQ.work"
+	exit 0
+}
+trap cleanup INT TERM
+
+jn() { [ -n "$1" ] && echo "$1" || echo null; }
+
+# Escapes quotes and backslashes for JSON
+js() { echo "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+# Status for LuCI (atomic write)
+write_status() {
+	printf '{"ts":%s,"ok":%s,"port":"%s","interval":%s,"model":"%s","fw":"%s","sim":"%s","reg":%s,"reg_txt":"%s","plmn":"%s","operator":"%s","act":"%s","band":%s,"band_txt":"%s","tac":"%s","ci":"%s","enb":%s,"cell":%s,"rssi":%s,"rsrp":%s,"rsrq":%s,"sinr":%s,"bars":%s,"leds":%s,"apn":"%s","wan_ip":"%s","wan_uptime":%s,"wd":{"enabled":%s,"interval":%s,"state":"%s","fails":%s,"fails_max":%s,"step":%s,"reboot":%s,"targets":"%s","last":"%s","renew":%s,"radio":%s,"modem":%s},"mgmt":{"imei":"%s","imsi":"%s","iccid":"%s","cnum":"%s","pdp":"%s","auth":"%s","auth_txt":"%s","user":"%s","mode":"%s","mode_txt":"%s","pin_lock":%s,"pin_saved":%s,"pin_failed":%s,"busy":%s,"lte_bands":"%s","lte_cap":"%s","wait":%s}}\n' \
+		"$NOW" "$OK" "$DEV" "$INTERVAL" "$(js "$MODEL")" "$(js "$FW")" "$(js "$SIM")" "$(jn "$REG")" "$(reg_txt "$REG")" \
+		"$PLMN" "$(operator_name "$PLMN")" "$(act_txt "$ACT")" "$(jn "$BAND")" "$(band_txt "$BAND")" \
+		"$TAC" "$CI" "$(jn "$ENB")" "$(jn "$CELL")" \
+		"$(jn "$RSSI")" "$(jn "$RSRP")" "$(jn "$RSRQ")" "$(jn "$SINR")" \
+		"$BARS" "$([ "$LEDS" = 1 ] && echo true || echo false)" "$(js "$APN")" "$WANIP" "$(jn "$WANUP")" \
+		"$([ "$WD" = 1 ] && echo true || echo false)" "$WD_INTERVAL" "$(js "$WD_STATE")" "$WD_FAILCNT" "$WD_FAILS" "$WD_STEP" \
+		"$([ "$WD_REBOOT" = 1 ] && echo true || echo false)" "$(js "$WD_TARGETS")" "$(js "$WD_LAST")" \
+		"$C_RENEW" "$C_RADIO" "$C_MODEM" \
+		"$IMEI" "$IMSI" "$ICCID" "$(js "$CNUM")" "$PDP" "$AUTH" "$(auth_txt "$AUTH")" "$(js "$AUSER")" \
+		"$MODE" "$(mode_txt "$MODE")" "$(jn "$PINLOCK")" "$PIN_SAVED" "$PIN_FAILED" \
+		"$([ "$REQ_BUSY" != 0 ] && echo true || echo false)" "$LTEBANDS" "$LTECAP" "$APPLY_WAIT" \
+		> "$STATUS.tmp" && mv "$STATUS.tmp" "$STATUS"
+}
+
+# ---------------------------------------------------------------- startup
+if ! command -v sms_tool > /dev/null; then
+	log "sms_tool is not installed (apk add sms-tool)"
+	exit 1
+fi
+
+[ "$LEDS" = 1 ] || apply_leds off
+mkdir -p "$SETDIR"
+rm -f "$REQ" "$REQ.work"
+sim_boot_pin
+init_modem
+read_mgmt
+[ -f "$EVLOG" ] && WD_LAST=$(tail -n 1 "$EVLOG")
+
+# ---------------------------------------------------------------- main loop
+# Each round lasts TICK s: the watchdog checks every round and the modem is
+# read only when INTERVAL s have passed since the last read.
+if [ "$WD" = 1 ] && [ "$WD_INTERVAL" -lt "$INTERVAL" ]; then
+	TICK=$WD_INTERVAL
+else
+	TICK=$INTERVAL
+fi
+
+while :; do
+	# Pending management request from LuCI
+	[ -f "$REQ" ] && do_request
+
+	T0=$(cut -d. -f1 /proc/uptime)
+	# (+1 s margin: times are integers and a round can vary by 1 s)
+	if [ -z "$LAST_READ" ] || [ $((T0 - LAST_READ + 1)) -ge "$INTERVAL" ]; then
+		LAST_READ=$T0
+		NOW=$(date +%s)
+		LOOP=$((LOOP + 1))
+
+		# Signal: +CESQ (RSSI, RSRQ, RSRP)
+		OK=false; RSSI=""; RSRQ=""; RSRP=""; SINR=""
+		cesq=$(at_cmd 'AT+CESQ' | sed -n 's/^+CESQ: *//p' | head -1)
+		if [ -n "$cesq" ]; then
+			OK=true
+			set -- $(echo "$cesq" | tr ',' ' ')
+			[ "$1" -le 63 ] 2>/dev/null && RSSI=$(( $1 - 110 ))
+			[ "$5" -le 34 ] 2>/dev/null && RSRQ=$(awk "BEGIN{printf \"%.1f\", $5/2 - 20}")
+			[ "$6" -le 97 ] 2>/dev/null && RSRP=$(( $6 - 141 ))
+		fi
+
+		# If the modem does not answer +CESQ the rest is not sent: each command
+		# would wait for its 4 s limit and the read would take far too long.
+		BAND=""; PLMN=""; ACT=""; SIM=""
+		REG=""; TAC=""; CI=""; ENB=""; CELL=""
+		if [ "$OK" = true ]; then
+			# SINR: ^HCSQ field 7
+			hcsq=$(at_cmd 'AT^HCSQ?' | sed -n 's/^\^HCSQ: *//p' | head -1)
+			if [ -n "$hcsq" ]; then
+				s=$(echo "$hcsq" | awk -F, '{print $7}' | tr -d ' ')
+				[ "$s" -le 251 ] 2>/dev/null && SINR=$(awk "BEGIN{printf \"%.1f\", -20 + $s*0.2}")
+			fi
+
+			# Band
+			BAND=$(at_cmd 'AT*BANDIND?' | sed -n 's/^\*BANDIND: *[0-9]*, *\([0-9]*\).*/\1/p' | head -1)
+
+			# Operator
+			cops=$(at_cmd 'AT+COPS?' | sed -n 's/^+COPS: *//p' | head -1)
+			PLMN=$(echo "$cops" | awk -F, '{gsub(/"/,"",$3); print $3}')
+			ACT=$(echo "$cops" | awk -F, '{print $4}' | tr -d ' ')
+
+			# Registration / cell: the +CEREG? answer with n=2 has 5 fields
+			# (unsolicited notifications have 4 and are ignored)
+			cereg=$(at_cmd 'AT+CEREG?' | sed -n 's/^+CEREG: *//p')
+			line5=$(echo "$cereg" | awk -F, 'NF==5' | tail -1)
+			if [ -n "$line5" ]; then
+				REG=$(echo "$line5" | awk -F, '{print $2}' | tr -d ' ')
+				TAC=$(echo "$line5" | awk -F, '{gsub(/[" ]/,"",$3); print $3}')
+				CI=$(echo "$line5" | awk -F, '{gsub(/[" ]/,"",$4); print $4}')
+			else
+				line2=$(echo "$cereg" | awk -F, 'NF==2' | tail -1)
+				[ -n "$line2" ] && REG=$(echo "$line2" | awk -F, '{print $2}' | tr -d ' ')
+				# the modem lost the extended mode (e.g. after a restart): re-enable it
+				at_cmd 'AT+CEREG=2' > /dev/null
+			fi
+			if [ -n "$CI" ]; then
+				cid=$(printf '%d' "0x$CI" 2>/dev/null)
+				if [ -n "$cid" ]; then
+					ENB=$((cid >> 8))
+					CELL=$((cid & 255))
+				fi
+			fi
+
+			# SIM
+			SIM=$(at_cmd 'AT+CPIN?' | sed -n 's/^+CPIN: *//p' | head -1)
+		fi
+
+		# Management data every 30 reads, and the model if it was not read at start
+		[ $((LOOP % 30)) -eq 0 ] && read_mgmt
+		[ -z "$MODEL" ] && [ "$OK" = true ] && init_modem
+
+		# wwan interface
+		wst=$(ubus call network.interface.wwan status 2>/dev/null)
+		WANIP=$(echo "$wst" | jsonfilter -e '@["ipv4-address"][0].address' 2>/dev/null)
+		WANUP=$(echo "$wst" | jsonfilter -e '@.uptime' 2>/dev/null)
+
+		# Coverage level (with hysteresis) from the measured RSRP
+		if [ "$OK" = true ] && { [ "$REG" = 1 ] || [ "$REG" = 5 ]; } && [ -n "$RSRP" ]; then
+			up=$(level_for "$RSRP" "$HYST")
+			dn=$(level_for "$RSRP" "-$HYST")
+			if [ "$LVL" -lt 0 ]; then
+				LVL=$(level_for "$RSRP" 0)
+			elif [ "$up" -gt "$LVL" ]; then
+				LVL=$up
+			elif [ "$dn" -lt "$LVL" ]; then
+				LVL=$dn
+			fi
+			[ "$LEDS" = 1 ] && apply_leds "$LVL"
+			BARS=$LVL
+		else
+			LVL=-1
+			BARS=0
+			[ "$LEDS" = 1 ] && apply_leds blink
+		fi
+
+		# History in RAM (trimmed every 10 reads)
+		echo "$NOW,$RSRP,$RSRQ,$SINR,$RSSI" >> "$HIST"
+		if [ $((LOOP % 10)) -eq 0 ]; then
+			n=$(wc -l < "$HIST")
+			if [ "$n" -gt "$HMAX" ]; then
+				tail -n "$HMAX" "$HIST" > "$HIST.tmp" && mv "$HIST.tmp" "$HIST"
+			fi
+		fi
+	fi   # end of the modem read
+
+	# Connection watchdog
+	wd_check
+
+	# Status (atomic write)
+	write_status
+
+	# Interruptible wait (TERM is handled at once) until TICK s are reached
+	w=$((TICK - $(cut -d. -f1 /proc/uptime) + T0))
+	[ "$w" -lt 1 ] && w=1
+	sleep "$w" &
+	wait $!
+done

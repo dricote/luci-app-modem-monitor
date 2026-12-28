@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.3.0
+- First public release.
+- All texts in English, with a Spanish translation (`po/es`).
+- Licensed under Apache-2.0; standard LuCI package layout (`luci.mk`).
+- The event counters also count log lines written by earlier versions (in Spanish).
+- `/etc/modem-monitor/settings` is now a conffile, so it is kept across sysupgrades.
+
+## 1.2.1
+- LTE band selection, built from the bands the modem reports, with automatic rollback.
+- Rollback time can be configured (`mgmt_wait`, 30–600 s).
+- The saved PIN and APN password are shown hidden, with a Show/Hide button.
+
+## 1.2.0
+- New **Modem management** tab:
+  - modem and SIM data;
+  - APN, IP type and authentication;
+  - network mode;
+  - SIM PIN.
+- APN and mode changes are rolled back automatically if wwan carries no real traffic.
+- A saved PIN is entered once at boot and is never retried.
+
+## 1.1.x
+- Connection watchdog with step-by-step recovery: renew wwan, restart the modem radio, restart the modem, and reboot the router (optional).
+- Persistent event log and action counters.
+
+## 1.0
+- Status page: signal, cell, history charts, and coverage LEDs driven by RSRP.
