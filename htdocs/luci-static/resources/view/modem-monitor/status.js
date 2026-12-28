@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.3.1 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.3.2 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -425,7 +425,7 @@ var ACT_TXT = {
 };
 
 function waitTxt(s) {
-	s = +s || 120;
+	s = +s || 30;
 	if (s % 60 === 0)
 		return (s === 60) ? _('1 minute') : _('%d minutes').format(s / 60);
 	return _('%d s').format(s);
@@ -965,8 +965,8 @@ return view.extend({
 		o = s.taboption('mgmt', form.Value, 'mgmt_wait', _('Rollback time (s)'),
 			_('Maximum time waiting for real traffic on wwan after changing the APN, the network mode or the bands. If it does not arrive, the previous settings are restored. Saved with “Save & Apply”.'));
 		o.datatype = 'range(30,600)';
-		o.default = '120';
-		o.placeholder = '120';
+		o.default = '30';
+		o.placeholder = '30';
 
 		return m.render().then(function(formNode) {
 			return E('div', {}, [

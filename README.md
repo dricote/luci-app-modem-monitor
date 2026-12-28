@@ -39,7 +39,7 @@ Every action is written to a persistent event log, along with the radio situatio
 | Network mode and LTE bands | Sets the mode (4G only, automatic 4G/3G or 3G only) and the LTE bands. The band checkboxes are built from the bands the modem reports. |
 | SIM PIN | Enables, disables, changes or enters the PIN, and can save a PIN without touching the SIM. A saved PIN is entered once at boot and is never retried, so a wrong PIN cannot lock the SIM. |
 
-**Automatic rollback:** after any APN, mode or band change, the service waits for real traffic on wwan. If no traffic arrives within the rollback time (120 s by default; it can be changed), the previous settings are restored. This means you can manage the modem remotely, over the 4G link itself.
+**Automatic rollback:** after any APN, mode or band change, the service waits for real traffic on wwan. If no traffic arrives within the rollback time (30 s by default; it can be changed), the previous settings are restored. This means you can manage the modem remotely, over the 4G link itself.
 
 The modem's own APN auto-provisioning is kept: modem-monitor never writes the APN unless you ask it to.
 
@@ -125,7 +125,7 @@ Cada acción queda en un registro de incidencias persistente, junto con la situa
 | Modo de red y bandas LTE | Configura el modo (solo 4G, automático 4G/3G o solo 3G) y las bandas LTE. Las casillas de bandas se crean a partir de las que indica el módem. |
 | PIN de la SIM | Activa, desactiva, cambia o introduce el PIN, y permite guardar un PIN sin tocar la SIM. Un PIN guardado se introduce una sola vez al arrancar y nunca se reintenta, así que un PIN incorrecto no puede bloquear la SIM. |
 
-**Marcha atrás automática:** tras cambiar el APN, el modo o las bandas, el servicio espera tráfico real por wwan. Si no llega dentro del tiempo de marcha atrás (120 s por defecto; se puede cambiar), se restaura la configuración anterior. Así puedes gestionar el módem en remoto, a través del propio enlace 4G.
+**Marcha atrás automática:** tras cambiar el APN, el modo o las bandas, el servicio espera tráfico real por wwan. Si no llega dentro del tiempo de marcha atrás (30 s por defecto; se puede cambiar), se restaura la configuración anterior. Así puedes gestionar el módem en remoto, a través del propio enlace 4G.
 
 Se mantiene la configuración automática del APN que hace el módem: modem-monitor nunca escribe el APN salvo que se lo pidas.
 

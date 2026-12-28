@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.2
+- Default rollback time (`mgmt_wait`) lowered from 120 s to 30 s. Existing settings are kept.
+
 ## 1.3.1
 - Page description updated: it now mentions the connection watchdog and modem management (the old text said the data connection is never touched, which is no longer true).
 
