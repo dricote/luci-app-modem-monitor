@@ -12,7 +12,7 @@ It talks to the modem over AT commands, so it may work on routers with similar m
 
 ## Screenshots
 
-Private data (IMEI, IMSI, ICCID, SIM number, IP address and cell IDs) is hidden in the screenshots.
+Private data (IMEI, IMSI, ICCID, phone numbers, IP address and cell IDs) is hidden in the screenshots.
 
 **Status:** signal, network and cell, and the connection watchdog.
 
@@ -25,6 +25,10 @@ Private data (IMEI, IMSI, ICCID, SIM number, IP address and cell IDs) is hidden 
 **SMS:** received messages, sending SMS and USSD codes.
 
 ![SMS: received messages, sending SMS and USSD codes](docs/images/en/sms.jpg)
+
+**SMS commands:** key, authorized numbers and the list of commands.
+
+![SMS commands: key, authorized numbers and the list of commands](docs/images/en/sms-commands.jpg)
 
 ## Designed for a small router
 
@@ -177,7 +181,7 @@ Se comunica con el módem por comandos AT, así que puede funcionar en routers c
 
 ### Capturas
 
-En las capturas se han ocultado los datos privados (IMEI, IMSI, ICCID, número de la SIM, dirección IP y datos de la celda).
+En las capturas se han ocultado los datos privados (IMEI, IMSI, ICCID, números de teléfono, dirección IP y datos de la celda).
 
 **Estado:** señal, red y celda, y el vigilante de conexión.
 
@@ -190,6 +194,10 @@ En las capturas se han ocultado los datos privados (IMEI, IMSI, ICCID, número d
 **SMS:** mensajes recibidos, envío de SMS y códigos USSD.
 
 ![SMS: mensajes recibidos, envío de SMS y códigos USSD](docs/images/es/sms.jpg)
+
+**Órdenes por SMS:** clave, números autorizados y lista de órdenes.
+
+![Órdenes por SMS: clave, números autorizados y lista de órdenes](docs/images/es/sms-commands.jpg)
 
 ### Pensada para un router pequeño
 
