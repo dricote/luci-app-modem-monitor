@@ -10,6 +10,22 @@ This LuCI app was built for, and has only been tested on, the **Cudy LT300 v3**.
 
 It talks to the modem over AT commands, so it may work on routers with similar modems, but that has not been tested. The AT commands, the LED names (`white:signal1..3`) and the band list are those of the LT300.
 
+## Screenshots
+
+Private data (IMEI, IMSI, ICCID, SIM number, IP address and cell IDs) is hidden in the screenshots.
+
+**Status:** signal, network and cell, and the connection watchdog.
+
+![Status: signal, network and cell, and the connection watchdog](docs/images/en/status.jpg)
+
+**Modem management:** modem and SIM data, SIM PIN, APN, network mode and LTE bands.
+
+![Modem management: modem and SIM data, SIM PIN, APN, network mode and LTE bands](docs/images/en/management.jpg)
+
+**SMS:** received messages, sending SMS and USSD codes.
+
+![SMS: received messages, sending SMS and USSD codes](docs/images/en/sms.jpg)
+
 ## What it does
 
 The page is at **Status → 4G Modem**. It has four tabs.
@@ -119,6 +135,22 @@ The source texts are in English. A Spanish translation is included in `po/es/`. 
 Esta app de LuCI está hecha para el **Cudy LT300 v3** y solo se ha probado en él. Ese router lleva un módem **MeiG SLM770A-R** (chipset ASR, RNDIS en `usb0`, puerto AT `/dev/ttyUSB2`) y funciona con **OpenWrt 25.12** (gestor de paquetes `apk`).
 
 Se comunica con el módem por comandos AT, así que puede funcionar en routers con módems parecidos, pero no está probado. Los comandos AT, los nombres de los LED (`white:signal1..3`) y la lista de bandas son los del LT300.
+
+### Capturas
+
+En las capturas se han ocultado los datos privados (IMEI, IMSI, ICCID, número de la SIM, dirección IP y datos de la celda).
+
+**Estado:** señal, red y celda, y el vigilante de conexión.
+
+![Estado: señal, red y celda, y el vigilante de conexión](docs/images/es/status.jpg)
+
+**Gestión del módem:** datos del módem y la SIM, PIN de la SIM, APN, modo de red y bandas LTE.
+
+![Gestión del módem: datos del módem y la SIM, PIN de la SIM, APN, modo de red y bandas LTE](docs/images/es/management.jpg)
+
+**SMS:** mensajes recibidos, envío de SMS y códigos USSD.
+
+![SMS: mensajes recibidos, envío de SMS y códigos USSD](docs/images/es/sms.jpg)
 
 ### Qué hace
 
