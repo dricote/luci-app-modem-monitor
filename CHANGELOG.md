@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0
+- **SMS commands** (off by default): `key command` from an authorized number, in Spanish or English (STATUS, WIREGUARD, EVENTS, DATA, RADIO, MODEM, TUNNEL, REBOOT, MODE, WATCHDOG, HELP). The answer is sent back by SMS in the language of the command.
+- Safety: authorized numbers plus a key, the command SMS is deleted before it runs, messages present at start are never run, 3 wrong keys lock the commands for 30 minutes, and every command is logged.
+- The key is kept in /etc/modem-monitor/settings (like the SIM PIN) and shown hidden in LuCI.
+
 ## 1.4.1
 - The list of sent SMS is kept when the service restarts (for example after "Save & Apply"); it is only emptied when the router reboots.
 - The APN authentication "None" has its own translation context, so LuCI's general translation does not replace it (Spanish: "Ninguna").

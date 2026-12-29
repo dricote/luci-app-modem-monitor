@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# modem-monitor v1.4.1
+# modem-monitor v1.5.0
 # Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
 #
 # Reads the modem's radio status over AT commands (sms_tool) without touching
@@ -62,6 +62,13 @@
 #   (no attempts are wasted and the PUK is never reached). With a SIM without
 #   PIN nothing is done.
 #
+# SMS commands (optional, off by default):
+#   An SMS "<key> <command>" from an authorized number is deleted from the SIM
+#   and then carried out; the answer is sent back to that number in the
+#   language of the command (Spanish or English). Upper and lower case are the
+#   same. Messages already on the SIM when the service starts are never run.
+#   Three wrong keys lock the commands for 30 minutes.
+#
 # SMS:
 #   Every sms_interval s (0 = only on request) the stored messages are read
 #   with "sms_tool recv". Sending, deleting and USSD codes are requests from
@@ -101,6 +108,8 @@ SIM_WAIT=60         # max. s to wait for the SIM to answer at boot
 SMSF=$OUT/sms.json
 SENTF=$OUT/sms-sent       # SMS sent since boot (RAM, kept when the service restarts): ts<TAB>number<TAB>text
 SENT_MAX=20
+CMD_LOCK_TIME=1800  # s the SMS commands are locked after CMD_FAILS_MAX wrong keys
+CMD_FAILS_MAX=3
 
 config_load modem-monitor
 config_get DEV main device /dev/ttyUSB2
@@ -117,6 +126,8 @@ config_get WD_FAILS main wd_fails 3
 config_get_bool WD_REBOOT main wd_reboot 1
 config_get APPLY_WAIT main mgmt_wait 30    # max. s waiting for real traffic after a change
 config_get SMS_INT main sms_interval 60     # s between SMS reads (0 = only on request)
+config_get_bool CMD_EN main sms_cmd 0       # SMS commands enabled
+config_get CMD_NUMBERS main sms_numbers ""  # authorized numbers (list)
 
 mkdir -p "$OUT" "$EVDIR"
 
@@ -134,6 +145,10 @@ LTEBANDS=""; LTECAP=""
 PIN_SAVED=false; PIN_FAILED=false; AUTH=0; AUSER=""
 REQ_BUSY=0      # 1 while a management request runs (2 if it reconnects)
 SMS_LAST=""     # uptime of the last SMS read
+CMD_SEEN=""     # messages already looked at (index|sender|timestamp|part)
+CMD_BASE=0      # 1 once the messages present at start have been marked as seen
+CMD_FAILS=0     # wrong keys in a row
+CMD_LOCK=0      # uptime until which SMS commands are locked
 
 # Watchdog state
 START_TS=$(cut -d. -f1 /proc/uptime)   # uptime (monotonic)
@@ -611,6 +626,7 @@ wd_check() {
 # ---------------------------------------------------------------- management
 # Result of the running request (read by LuCI)
 res_write() {
+	RES_STATE=$1; RES_MSG=$2
 	printf '{"id":"%s","action":"%s","state":"%s","msg":"%s","ts":%s}\n' \
 		"$(js "$RQ_ID")" "$(js "$RQ_ACT")" "$1" "$(js "$2")" "$(date +%s)" \
 		> "$RES.tmp" && mv "$RES.tmp" "$RES"
@@ -892,11 +908,16 @@ sms_read() {
 }
 
 sms_write() {
-	local recv=$SMS_RECV
+	local recv=$SMS_RECV lock=0 nn=0 mono n
 	[ -n "$recv" ] || recv='{"msg":[]}'
-	printf '{"ts":%s,"ok":%s,"interval":%s,"storage":"%s","used":%s,"total":%s,"recv":%s,"sent":%s}\n' \
-		"$(date +%s)" "${1:-false}" "$SMS_INT" "$SMS_MEM" "$(jn "$SMS_USED")" "$(jn "$SMS_TOTAL")" \
-		"$recv" "$(sms_sent_json)" > "$SMSF.tmp" && mv "$SMSF.tmp" "$SMSF"
+	mono=$(cut -d. -f1 /proc/uptime)
+	[ "$CMD_LOCK" -gt "$mono" ] && lock=$((CMD_LOCK - mono))
+	for n in $CMD_NUMBERS; do nn=$((nn + 1)); done
+	printf '{"ts":%s,"ok":%s,"interval":%s,"storage":"%s","used":%s,"total":%s,"recv":%s,"sent":%s,"cmd":{"enabled":%s,"key":%s,"numbers":%s,"locked":%s}}\n' \
+		"$(date +%s)" "${1:-false}" "$SMS_EFF" "$SMS_MEM" "$(jn "$SMS_USED")" "$(jn "$SMS_TOTAL")" \
+		"$recv" "$(sms_sent_json)" \
+		"$([ "$CMD_EN" = 1 ] && echo true || echo false)" "$([ -n "$CMD_KEY" ] && echo true || echo false)" "$nn" "$lock" \
+		> "$SMSF.tmp" && mv "$SMSF.tmp" "$SMSF"
 }
 
 # Number of GSM 7-bit characters of a text (the extension characters count twice)
@@ -964,6 +985,24 @@ req_sms_delete() {
 	fi
 }
 
+req_sms_key() {
+	local k
+	k=$(echo "$RQ_KEY" | tr 'a-z' 'A-Z')
+	if [ -z "$k" ]; then
+		set_put cmd.key ""
+		CMD_KEY=""
+		sms_write true
+		res_write ok "SMS command key removed: SMS commands do not work until a new one is saved"
+		return
+	fi
+	echo "$k" | grep -qE '^[A-Z0-9]{4,32}$' || { res_write error "Invalid key (4 to 32 letters or digits): not saved"; return; }
+	set_put cmd.key "$k"
+	CMD_KEY=$k
+	CMD_FAILS=0; CMD_LOCK=0
+	sms_write true
+	res_write ok "SMS command key saved"
+}
+
 req_ussd() {
 	local ans
 	echo "$RQ_CODE" | grep -qE '^[0-9*#]{2,30}$' || { res_write error "Invalid USSD code (only digits, * and #): nothing was sent"; return; }
@@ -979,15 +1018,386 @@ req_ussd() {
 	fi
 }
 
+# ------------------------------------------------------- SMS commands
+# Digits only (the sender comes as 34600123456; the list may have + or spaces)
+digits() { echo "$1" | tr -cd '0-9'; }
+
+# Is the sender one of the authorized numbers? Numbers with and without the
+# country code match too, as long as the shorter one has 9 digits or more.
+cmd_authorized() {
+	local snd n a b
+	snd=$(digits "$1")
+	[ -n "$snd" ] || return 1
+	for n in $CMD_NUMBERS; do
+		n=$(digits "$n")
+		[ -n "$n" ] || continue
+		[ "$snd" = "$n" ] && return 0
+		if [ "${#snd}" -gt "${#n}" ]; then a=$snd; b=$n; else a=$n; b=$snd; fi
+		[ "${#b}" -ge 9 ] && [ "${a%"$b"}" != "$a" ] && return 0
+	done
+	return 1
+}
+
+# Upper case without Spanish accents, single spaces (only ASCII is compared)
+cmd_norm() {
+	printf '%s' "$1" | tr '\n\t' '  ' | \
+		sed "s/$(printf '\303\241')/a/g; s/$(printf '\303\251')/e/g; s/$(printf '\303\255')/i/g; s/$(printf '\303\263')/o/g; s/$(printf '\303\272')/u/g;
+		     s/$(printf '\303\201')/A/g; s/$(printf '\303\211')/E/g; s/$(printf '\303\215')/I/g; s/$(printf '\303\223')/O/g; s/$(printf '\303\232')/U/g;
+		     s/$(printf '\303\274')/u/g; s/$(printf '\303\234')/U/g; s/$(printf '\303\261')/n/g; s/$(printf '\303\221')/N/g" | \
+		tr 'a-z' 'A-Z' | sed 's/^ *//; s/ *$//; s/  */ /g'
+}
+
+# Language of a command word: es, en, or the LuCI language for the words
+# that are the same in both (WIREGUARD, RADIO, MODEM)
+cmd_lang() {
+	case "$1" in
+		ESTADO|INCIDENCIAS|AYUDA|DATOS|TUNEL|REINICIAR|MODO|VIGILANTE) echo es ;;
+		STATUS|EVENTS|HELP|DATA|TUNNEL|REBOOT|MODE|WATCHDOG) echo en ;;
+		*) case "$(uci -q get luci.main.lang)" in es*) echo es ;; *) echo en ;; esac ;;
+	esac
+}
+
+# Is it a known command word?
+cmd_known() {
+	case "$1" in
+		ESTADO|STATUS|WIREGUARD|INCIDENCIAS|EVENTS|AYUDA|HELP|DATOS|DATA|RADIO|MODEM|\
+		TUNEL|TUNNEL|REINICIAR|REBOOT|MODO|MODE|VIGILANTE|WATCHDOG) return 0 ;;
+	esac
+	return 1
+}
+
+# Sends an answer (one SMS, 160 basic characters at most) and lists it as sent
+sms_reply() {
+	local num txt
+	num=$(digits "$1")
+	txt=$(printf '%s' "$2" | LC_ALL=C tr -cd '\040-\176' | cut -c1-160)
+	[ -n "$num" ] && [ -n "$txt" ] || return 1
+	tool_run 30 send "$num" "$txt"
+	if echo "$TOOL_OUT" | grep -qi 'sms sent'; then
+		printf '%s\t%s\t%s\n' "$(date +%s)" "$num" "$(jstext "$txt")" >> "$SENTF"
+		if [ "$(wc -l < "$SENTF")" -gt "$SENT_MAX" ]; then
+			tail -n "$SENT_MAX" "$SENTF" > "$SENTF.tmp" && mv "$SENTF.tmp" "$SENTF"
+		fi
+		return 0
+	fi
+	log "SMS command: the answer to $num was not sent (${TOOL_ERR:-no answer})"
+	return 1
+}
+
+# Short time: 45 s, 12 min, 3h05m, 2d4h
+dur_txt() {
+	local s=$1
+	[ -n "$s" ] || { echo "?"; return; }
+	if [ "$s" -lt 60 ]; then echo "${s} s"
+	elif [ "$s" -lt 3600 ]; then echo "$((s / 60)) min"
+	elif [ "$s" -lt 86400 ]; then printf '%dh%02dm\n' $((s / 3600)) $((s % 3600 / 60))
+	else echo "$((s / 86400))d$((s % 86400 / 3600))h"; fi
+}
+
+# WireGuard interfaces (proto wireguard), as in /etc/rc.local
+wg_ifaces() {
+	uci -q show network | sed -n "s/^network\.\([^.]*\)\.proto='wireguard'$/\1/p"
+}
+
+# Seconds since the newest handshake of an interface (empty if none yet)
+wg_age() {
+	local last
+	last=$(wg show "$1" latest-handshakes 2>/dev/null | awk '$2 > m { m = $2 } END { print m + 0 }')
+	[ "${last:-0}" -gt 0 ] && echo $(( $(date +%s) - last ))
+}
+
+# Real traffic on wwan right now? With the watchdog on, its last result;
+# otherwise a ping over usb0 (the watchdog counters are not touched)
+cmd_data_ok() {
+	local t
+	if [ "$WD" = 1 ]; then
+		[ "$WD_STATE" = OK ]
+		return
+	fi
+	for t in $WD_TARGETS; do
+		ping -c 1 -W 2 -I usb0 "$t" > /dev/null 2>&1 && return 0
+	done
+	return 1
+}
+
+cmd_status() {
+	local l=$1 h b data vg up txt ok=0
+	h=$(uci -q get system.@system[0].hostname); h=${h:-OpenWrt}
+	b=$(band_txt "$BAND" | sed 's/ (.*//')
+	up=$(dur_txt "$WANUP")
+	cmd_data_ok && ok=1
+	if [ "$l" = es ]; then
+		[ "$ok" = 1 ] && data="datos OK" || data="sin datos"
+		[ "$WD" = 1 ] && vg="vigilante SI" || vg="vigilante NO"
+		txt="$h: $(operator_name "$PLMN") $(act_txt "$ACT") $b RSRP ${RSRP:-?} RSRQ ${RSRQ:-?} SINR ${SINR:-?} | $data | IP ${WANIP:-ninguna} | conectado $up | $vg"
+	else
+		[ "$ok" = 1 ] && data="data OK" || data="no data"
+		[ "$WD" = 1 ] && vg="watchdog ON" || vg="watchdog OFF"
+		txt="$h: $(operator_name "$PLMN") $(act_txt "$ACT") $b RSRP ${RSRP:-?} RSRQ ${RSRQ:-?} SINR ${SINR:-?} | $data | IP ${WANIP:-none} | up $up | $vg"
+	fi
+	echo "$txt"
+}
+
+cmd_wireguard() {
+	local l=$1 i a out="" n=0
+	for i in $(wg_ifaces); do
+		n=$((n + 1))
+		a=$(wg_age "$i")
+		if [ -n "$a" ]; then
+			[ "$l" = es ] && out="$out$i: contacto hace $(dur_txt "$a"); " || out="$out$i: handshake $(dur_txt "$a") ago; "
+		else
+			[ "$l" = es ] && out="$out$i: sin contacto; " || out="$out$i: no handshake; "
+		fi
+	done
+	if [ "$n" = 0 ]; then
+		[ "$l" = es ] && echo "No hay ningun tunel WireGuard" || echo "No WireGuard tunnel"
+	else
+		echo "WireGuard: ${out%; }"
+	fi
+}
+
+# Short form of an event line, in the language of the command
+ev_short() {
+	local l=$1 line=$2 ts msg t
+	ts=$(echo "$line" | cut -c6-16)
+	msg=$(echo "$line" | cut -c21- | sed 's/ \[band .*\]$//; s/ \[banda .*\]$//')
+	case "$msg" in
+		"No traffic on wwan"*"renew wwan"|"Sin tr"*"renovar wwan") t="renovar wwan|renew wwan" ;;
+		*"restart the modem radio"*|*"reiniciar la radio"*) t="reinicio de radio|radio restart" ;;
+		*"full modem restart"*|*"does not answer AT"*|*"reinicio completo"*|*"no responde a AT"*) t="reinicio del modem|modem restart" ;;
+		*"reboot the router"|*"reiniciar el router") t="reinicio del router|router reboot" ;;
+		"Connection recovered"*|"Conexi"*"recuperada"*) t="conexion recuperada|connection recovered" ;;
+		"Management: APN changed"*|"Gesti"*"APN cambiado"*) t="cambio de APN|APN change" ;;
+		"Management: network mode"*|"Gesti"*"modo de red"*) t="cambio de modo/bandas|mode/bands change" ;;
+		"Management: no traffic"*|"Gesti"*"sin tr"*) t="cambio deshecho (sin datos)|change undone (no data)" ;;
+		"Management: "*"PIN"*|"Gesti"*"PIN"*) t="cambio de PIN|PIN change" ;;
+		"SMS command"*) t="orden SMS|SMS command" ;;
+		"No traffic on wwan"*"watchdog activated") t="vigilante activado sin datos|watchdog on, no data" ;;
+		"Modem not registered"*) t="sin cobertura|no coverage" ;;
+		*) t="$msg|$msg" ;;
+	esac
+	[ "$l" = es ] && echo "$ts ${t%%|*}" || echo "$ts ${t#*|}"
+}
+
+cmd_events() {
+	local l=$1 out="" line
+	if [ ! -s "$EVLOG" ]; then
+		[ "$l" = es ] && echo "No hay incidencias" || echo "No events"
+		return
+	fi
+	while IFS= read -r line; do
+		out="$(ev_short "$l" "$line"); $out"
+	done <<-EOT
+	$(tail -n 3 "$EVLOG")
+	EOT
+	[ "$l" = es ] && echo "Incidencias: ${out%; }" || echo "Events: ${out%; }"
+}
+
+cmd_help() {
+	if [ "$1" = es ]; then
+		echo "Formato: clave orden. ESTADO WIREGUARD INCIDENCIAS DATOS RADIO MODEM TUNEL REINICIAR MODO 4G/AUTO/3G VIGILANTE SI/NO AYUDA"
+	else
+		echo "Format: key command. STATUS WIREGUARD EVENTS DATA RADIO MODEM TUNNEL REBOOT MODE 4G/AUTO/3G WATCHDOG ON/OFF HELP"
+	fi
+}
+
+# After an action that reconnects, the watchdog waits again for real traffic
+cmd_wd_rearm() {
+	WD_STEP=0; WD_FAILCNT=0; WD_LAST_RX=""
+	WD_BOOTING=1; START_TS=$(cut -d. -f1 /proc/uptime)
+}
+
+# Answer after a reconnection: is there real traffic within APPLY_WAIT s?
+cmd_link_txt() {
+	if link_wait "$APPLY_WAIT" "waiting for traffic after an SMS command"; then
+		[ "$1" = es ] && echo "hay datos" || echo "data OK"
+	else
+		[ "$1" = es ] && echo "sin datos en $APPLY_WAIT s (sigue el vigilante)" || echo "no data within $APPLY_WAIT s (the watchdog takes over)"
+	fi
+}
+
+# Runs one command ($1 sender, $2 language, $3 command, $4 argument)
+cmd_run() {
+	local num=$1 l=$2 c=$3 a=$4 i r m
+	case "$c" in
+		ESTADO|STATUS) sms_reply "$num" "$(cmd_status "$l")" ;;
+		WIREGUARD) sms_reply "$num" "$(cmd_wireguard "$l")" ;;
+		INCIDENCIAS|EVENTS) sms_reply "$num" "$(cmd_events "$l")" ;;
+		AYUDA|HELP) sms_reply "$num" "$(cmd_help "$l")" ;;
+		DATOS|DATA)
+			REQ_BUSY=2
+			ifup wwan
+			r=$(cmd_link_txt "$l")
+			[ "$l" = es ] && sms_reply "$num" "wwan renovado: $r" || sms_reply "$num" "wwan renewed: $r"
+			;;
+		RADIO)
+			REQ_BUSY=2
+			reattach
+			r=$(cmd_link_txt "$l")
+			[ "$l" = es ] && sms_reply "$num" "Radio del modem reiniciada: $r" || sms_reply "$num" "Modem radio restarted: $r"
+			;;
+		MODEM)
+			# The modem disappears from USB for a while: answer first
+			[ "$l" = es ] && sms_reply "$num" "Reiniciando el modem. Si no vuelve, el vigilante se encarga" \
+				|| sms_reply "$num" "Restarting the modem. If it does not come back, the watchdog takes over"
+			REQ_BUSY=2
+			at_cmd 'AT+CFUN=1,1' > /dev/null
+			;;
+		TUNEL|TUNNEL)
+			m=$(wg_ifaces)
+			if [ -z "$m" ]; then
+				[ "$l" = es ] && sms_reply "$num" "No hay ningun tunel WireGuard" || sms_reply "$num" "No WireGuard tunnel"
+				return
+			fi
+			for i in $m; do ifup "$i"; done
+			# wait up to 30 s for a new handshake
+			i=0
+			while [ "$i" -lt 30 ]; do
+				sleep 5 & wait $!
+				i=$((i + 5))
+				r=1
+				for m in $(wg_ifaces); do
+					a=$(wg_age "$m")
+					{ [ -n "$a" ] && [ "$a" -le "$i" ]; } || r=0
+				done
+				[ "$r" = 1 ] && break
+			done
+			sms_reply "$num" "$(cmd_wireguard "$l")"
+			;;
+		REINICIAR|REBOOT)
+			[ "$l" = es ] && sms_reply "$num" "Reiniciando el router" || sms_reply "$num" "Rebooting the router"
+			wd_event "SMS command: reboot the router"
+			sync
+			reboot
+			;;
+		MODO|MODE)
+			case "$a" in
+				4G) RQ_MODE=03 ;;
+				AUTO) RQ_MODE=00 ;;
+				3G) RQ_MODE=02 ;;
+				*) sms_reply "$num" "$(cmd_help "$l")"; return ;;
+			esac
+			RQ_ID="sms"; RQ_ACT="mode"; RQ_BANDS=""
+			req_mode
+			case "$RES_STATE" in
+				ok)
+					case "$RES_MSG" in
+						"No changes"*) [ "$l" = es ] && m="ya estaba asi" || m="it was already set" ;;
+						*) [ "$l" = es ] && m="aplicado, hay datos" || m="applied, data OK" ;;
+					esac ;;
+				restored) [ "$l" = es ] && m="sin datos en $APPLY_WAIT s: restaurado el modo anterior" || m="no data within $APPLY_WAIT s: previous mode restored" ;;
+				*) [ "$l" = es ] && m="no aplicado ($RES_MSG)" || m="not applied ($RES_MSG)" ;;
+			esac
+			[ "$l" = es ] && sms_reply "$num" "MODO $a: $m" || sms_reply "$num" "MODE $a: $m"
+			;;
+		VIGILANTE|WATCHDOG)
+			case "$a" in
+				SI|ON) r=1 ;;
+				NO|OFF) r=0 ;;
+				*) sms_reply "$num" "$(cmd_help "$l")"; return ;;
+			esac
+			if [ "$l" = es ]; then
+				[ "$r" = 1 ] && m="Vigilante activado" || m="Vigilante desactivado"
+			else
+				[ "$r" = 1 ] && m="Watchdog enabled" || m="Watchdog disabled"
+			fi
+			sms_reply "$num" "$m"
+			if [ "$r" != "$WD" ]; then
+				# Saving the setting restarts the service (procd watches the config)
+				uci -q set modem-monitor.main.wd_enabled="$r" && uci -q commit modem-monitor
+			fi
+			;;
+	esac
+}
+
+# Looks for new commands among the stored messages (SMS_RECV) and runs them.
+# Returns 0 if a message was deleted (the list has to be read again).
+sms_commands() {
+	local n i sig I S T TS P C words key c a l keyok mono changed=1
+	n=$(jsonfilter -s "$SMS_RECV" -e '@.msg[*].index' 2>/dev/null | wc -l)
+	i=0
+	while [ "$i" -lt "$n" ]; do
+		I=""; S=""; T=""; TS=""; P=""; C=""
+		eval "$(jsonfilter -s "$SMS_RECV" -e "I=@.msg[$i].index" -e "S=@.msg[$i].sender" -e "T=@.msg[$i].total" \
+			-e "TS=@.msg[$i].timestamp" -e "P=@.msg[$i].part" -e "C=@.msg[$i].content" 2>/dev/null)"
+		i=$((i + 1))
+		sig="$I|$S|$TS|$P"
+		case "$CMD_SEEN" in *"
+$sig
+"*) continue ;; esac
+		CMD_SEEN="$CMD_SEEN
+$sig
+"
+		# Messages present when the service started are never run
+		[ "$CMD_BASE" = 1 ] || continue
+		# Only single-part messages from an authorized number
+		[ -z "$T" ] || [ "$T" -le 1 ] 2>/dev/null || continue
+		cmd_authorized "$S" || continue
+
+		words=$(cmd_norm "$C")
+		# split into words without expanding * or ? as file names
+		set -f
+		set -- $words
+		set +f
+		key=$1; c=$2; a=$3
+		keyok=0
+		[ -n "$CMD_KEY" ] && [ "$key" = "$CMD_KEY" ] && keyok=1
+		# Not a command: neither the key nor a known command word
+		[ "$keyok" = 1 ] || cmd_known "$c" || continue
+
+		mono=$(cut -d. -f1 /proc/uptime)
+		if [ "$CMD_LOCK" -gt "$mono" ]; then
+			log "SMS command from $S ignored: commands locked"
+			continue
+		fi
+		if [ "$keyok" = 0 ]; then
+			CMD_FAILS=$((CMD_FAILS + 1))
+			wd_event "SMS command with a wrong key from $S"
+			if [ "$CMD_FAILS" -ge "$CMD_FAILS_MAX" ]; then
+				CMD_LOCK=$((mono + CMD_LOCK_TIME))
+				CMD_FAILS=0
+				wd_event "SMS commands locked for $((CMD_LOCK_TIME / 60)) min after $CMD_FAILS_MAX wrong keys"
+			fi
+			continue
+		fi
+		CMD_FAILS=0
+
+		# Deleted before running it, so it can never run twice (e.g. a reboot)
+		tool_run 10 delete "$I"
+		changed=0
+		if ! echo "$TOOL_OUT" | grep -q "^Deleted message $I\$"; then
+			wd_event "SMS command from $S not run: the message could not be deleted"
+			continue
+		fi
+		l=$(cmd_lang "$c")
+		# Right key but unknown command or extra words: answer with the help
+		if ! cmd_known "$c" || [ $# -gt 3 ]; then
+			log "SMS command from $S not understood: answering with the help"
+			sms_reply "$S" "$(cmd_help "$l")"
+			continue
+		fi
+		wd_event "SMS command from $S: $c${a:+ $a}"
+		REQ_BUSY=1
+		RQ_ID="sms-$(date +%s)"; RQ_ACT="sms_cmd"; RES_STATE=""
+		cmd_run "$S" "$l" "$c" "$a"
+		[ "$RES_STATE" = running ] && res_write ok "SMS command carried out: $c${a:+ $a}"
+		[ "$REQ_BUSY" = 2 ] && cmd_wd_rearm
+		REQ_BUSY=0
+		RQ_ID=""; RQ_ACT=""; RQ_MODE=""
+	done
+	CMD_BASE=1
+	return $changed
+}
+
 # Handles a request from LuCI (JSON file in /tmp, deleted once read)
 do_request() {
 	mv "$REQ" "$REQ.work" 2>/dev/null || return 0
 	RQ_ID=""; RQ_ACT=""; RQ_APN=""; RQ_PDP=""; RQ_AUTH=""; RQ_USER=""; RQ_PASS=""; RQ_MODE=""; RQ_BANDS=""; RQ_PIN=""; RQ_NEW=""
-	RQ_NUMBER=""; RQ_TEXT=""; RQ_IDS=""; RQ_CODE=""
+	RQ_NUMBER=""; RQ_TEXT=""; RQ_IDS=""; RQ_CODE=""; RQ_KEY=""
 	eval "$(jsonfilter -i "$REQ.work" -e 'RQ_ID=@.id' -e 'RQ_ACT=@.action' -e 'RQ_APN=@.apn' \
 		-e 'RQ_PDP=@.pdp' -e 'RQ_AUTH=@.auth' -e 'RQ_USER=@.user' -e 'RQ_PASS=@.pass' \
 		-e 'RQ_MODE=@.mode' -e 'RQ_BANDS=@.bands' -e 'RQ_PIN=@.pin' -e 'RQ_NEW=@.new' \
-		-e 'RQ_NUMBER=@.number' -e 'RQ_TEXT=@.text' -e 'RQ_IDS=@.ids' -e 'RQ_CODE=@.code' 2>/dev/null)"
+		-e 'RQ_NUMBER=@.number' -e 'RQ_TEXT=@.text' -e 'RQ_IDS=@.ids' -e 'RQ_CODE=@.code' -e 'RQ_KEY=@.key' 2>/dev/null)"
 	rm -f "$REQ.work"
 
 	REQ_BUSY=1
@@ -1000,6 +1410,7 @@ do_request() {
 		sms_send) req_sms_send ;;
 		sms_delete) req_sms_delete ;;
 		ussd) req_ussd ;;
+		sms_key) req_sms_key ;;
 		*) res_write error "Unknown request" ;;
 	esac
 	# After a change that reconnects, the watchdog waits again for real traffic
@@ -1008,7 +1419,7 @@ do_request() {
 		WD_BOOTING=1; START_TS=$(cut -d. -f1 /proc/uptime)
 	fi
 	REQ_BUSY=0
-	RQ_PIN=""; RQ_NEW=""; RQ_PASS=""; RQ_TEXT=""
+	RQ_PIN=""; RQ_NEW=""; RQ_PASS=""; RQ_TEXT=""; RQ_KEY=""
 }
 
 # PIN at boot: only if the SIM asks for it and one is saved; a single attempt
@@ -1083,6 +1494,10 @@ init_modem
 read_mgmt
 [ -f "$EVLOG" ] && WD_LAST=$(tail -n 1 "$EVLOG")
 SMS_RECV=""; SMS_MEM=""; SMS_USED=""; SMS_TOTAL=""
+CMD_KEY=$(set_get cmd.key)
+# SMS commands need the messages to be read: every minute if the interval is 0
+SMS_EFF=$SMS_INT
+[ "$CMD_EN" = 1 ] && ! [ "$SMS_EFF" -gt 0 ] 2>/dev/null && SMS_EFF=60
 sms_write false
 
 # ---------------------------------------------------------------- main loop
@@ -1200,10 +1615,14 @@ while :; do
 		fi
 	fi   # end of the modem read
 
-	# SMS: the stored messages are read every SMS_INT s (with the SIM ready)
-	if [ "$SMS_INT" -gt 0 ] 2>/dev/null && [ "$OK" = true ] && [ "$SIM" = READY ] && \
-	   { [ -z "$SMS_LAST" ] || [ $(( $(cut -d. -f1 /proc/uptime) - SMS_LAST + 1)) -ge "$SMS_INT" ]; }; then
+	# SMS: the stored messages are read every SMS_EFF s (with the SIM ready);
+	# new commands are run and the list is read again if one was deleted
+	if [ "$SMS_EFF" -gt 0 ] 2>/dev/null && [ "$OK" = true ] && [ "$SIM" = READY ] && \
+	   { [ -z "$SMS_LAST" ] || [ $(( $(cut -d. -f1 /proc/uptime) - SMS_LAST + 1)) -ge "$SMS_EFF" ]; }; then
 		sms_read
+		if [ "$CMD_EN" = 1 ] && [ -n "$CMD_KEY" ] && [ -n "$CMD_NUMBERS" ]; then
+			sms_commands || sms_read
+		fi
 	fi
 
 	# Connection watchdog

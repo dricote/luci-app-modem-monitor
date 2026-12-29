@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.4.1 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.5.0 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -77,7 +77,13 @@ var DAEMON_MSGS = [
 	_('Messages deleted: %s'),
 	_('Deleted %s, could not delete %s'),
 	_('USSD answer: %s'),
-	_('No USSD answer: %s')
+	_('No USSD answer: %s'),
+	/* SMS commands (the more specific ones first) */
+	_('SMS command from %s not run: the message could not be deleted'),
+	_('SMS command with a wrong key from %s'),
+	_('SMS commands locked for %s min after %s wrong keys'),
+	_('SMS command from %s: %s'),
+	_('SMS command carried out: %s')
 ];
 
 /* English source of each template, in the same order (needed to match) */
@@ -112,7 +118,12 @@ var DAEMON_SRC = [
 	'Messages deleted: %s',
 	'Deleted %s, could not delete %s',
 	'USSD answer: %s',
-	'No USSD answer: %s'
+	'No USSD answer: %s',
+	'SMS command from %s not run: the message could not be deleted',
+	'SMS command with a wrong key from %s',
+	'SMS commands locked for %s min after %s wrong keys',
+	'SMS command from %s: %s',
+	'SMS command carried out: %s'
 ];
 
 /* Fixed messages of the service (translated as a whole) */
@@ -189,6 +200,11 @@ var DAEMON_FIXED = {
 	'Invalid message selection: nothing was deleted': _('Invalid message selection: nothing was deleted'),
 	'Invalid USSD code (only digits, * and #): nothing was sent': _('Invalid USSD code (only digits, * and #): nothing was sent'),
 	'No USSD answer (time limit reached)': _('No USSD answer (time limit reached)'),
+	'SMS command: reboot the router': _('SMS command: reboot the router'),
+	'waiting for traffic after an SMS command': _('waiting for traffic after an SMS command'),
+	'SMS command key saved': _('SMS command key saved'),
+	'SMS command key removed: SMS commands do not work until a new one is saved': _('SMS command key removed: SMS commands do not work until a new one is saved'),
+	'Invalid key (4 to 32 letters or digits): not saved': _('Invalid key (4 to 32 letters or digits): not saved'),
 	'Unknown request': _('Unknown request'),
 	'Not registered': _('Not registered'),
 	'Registered (home network)': _('Registered (home network)'),
@@ -462,11 +478,12 @@ var ACT_TXT = {
 	apn: _('APN change'), mode: _('Network mode change'), refresh: _('Refresh data'),
 	pin_enable: _('Enable PIN'), pin_disable: _('Disable PIN'), pin_change: _('Change PIN'),
 	pin_enter: _('Enter PIN'), pin_save: _('Save PIN without touching the SIM'), pin_forget: _('Forget saved PIN'),
-	sms_refresh: _('Read messages'), sms_send: _('Send SMS'), sms_delete: _('Delete messages'), ussd: _('USSD code')
+	sms_refresh: _('Read messages'), sms_send: _('Send SMS'), sms_delete: _('Delete messages'), ussd: _('USSD code'),
+	sms_cmd: _('SMS command'), sms_key: _('SMS command key')
 };
 
 /* Requests shown in the SMS tab (the rest are shown in Modem management) */
-var SMS_ACTS = { sms_refresh: true, sms_send: true, sms_delete: true, ussd: true };
+var SMS_ACTS = { sms_refresh: true, sms_send: true, sms_delete: true, ussd: true, sms_cmd: true, sms_key: true };
 
 function waitTxt(s) {
 	s = +s || 30;
@@ -672,7 +689,7 @@ function showResult(node, res) {
 /* Writes a request for the service; shows "sent" in node and disables the buttons */
 function sendRequest(req, node, buttons) {
 	var full = { id: String(Date.now()), action: '', apn: '', pdp: '', auth: '', user: '', pass: '', mode: '', bands: '', pin: '', new: '',
-		number: '', text: '', ids: '', code: '' };
+		number: '', text: '', ids: '', code: '', key: '' };
 	Object.keys(req).forEach(function(k) { full[k] = req[k]; });
 	return fs.write(REQUEST, JSON.stringify(full)).then(function() {
 		dom.content(node, E('div', { 'class': 'mm-res running' }, [
@@ -821,14 +838,19 @@ function Sms() {
 	this.text = E('textarea', { 'class': 'cbi-input-textarea mm-txt', 'rows': 4 });
 	this.count = E('div', { 'class': 'mm-note' });
 	this.code = inp('text', '', '*111#');
+	this.cmdInfo = E('div', {});
+	this.key = E('input', { 'class': 'cbi-input-text', 'type': 'password', 'value': '', 'placeholder': _('4 to 32 letters or digits'), 'autocomplete': 'off' });
 
 	this.bRead = btn(_('Read now'), '', function() { self.send({ action: 'sms_refresh' }); });
 	this.bDelSel = btn(_('Delete selected'), 'cbi-button-negative', function() { self.delOp(false); });
 	this.bDelAll = btn(_('Delete all'), 'cbi-button-negative', function() { self.delOp(true); });
 	this.bSend = btn(_('Send'), 'cbi-button-apply', function() { self.sendOp(); });
 	this.bUssd = btn(_('Send code'), 'cbi-button-action', function() { self.ussdOp(); });
+	this.bKey = btn(_('Save key'), 'cbi-button-apply', function() { self.keyOp(false); });
+	this.bKeyDel = btn(_('Remove key'), 'cbi-button-remove', function() { self.keyOp(true); });
 
 	this.text.addEventListener('input', function() { self.updateCount(); });
+	this.key.addEventListener('input', function() { self.keyTouched = true; });
 	this.updateCount();
 
 	this.node = E('div', {}, [
@@ -851,13 +873,44 @@ function Sms() {
 				field(_('Code'), this.code),
 				E('div', { 'class': 'mm-act' }, [ this.bUssd ]),
 				E('div', { 'class': 'mm-note' }, _('The answer from the operator appears at the top of this tab. Some codes change services on your line: only send codes you know. In “4G only” mode some operators do not answer USSD codes.'))
+			]),
+			card(_('SMS commands'), [
+				this.cmdInfo,
+				field(_('Access key'), secret(this.key)),
+				E('div', { 'class': 'mm-act' }, [ this.bKey, this.bKeyDel ]),
+				E('div', { 'class': 'mm-note' }, _('Send “key command” from an authorized number, for example: 1234 STATUS. Upper and lower case are the same, and the answer comes back in the language of the command.')),
+				cmdTable(),
+				E('div', { 'class': 'mm-note' }, _('The command SMS is deleted from the SIM before it is carried out, so it never runs twice. Messages already on the SIM when the service starts are never run. After 3 wrong keys, commands are locked for 30 minutes. Every command is written to the event log.')),
+				E('div', { 'class': 'mm-note' }, _('Messages are read every “SMS read interval” seconds (every minute if it is 0), so a command can take that long to be carried out. Turn the commands on and add the authorized numbers below, then press “Save & Apply”.'))
 			])
 		])
 	]);
 }
 
+/* Table of SMS commands (Spanish / English / what it does) */
+function cmdTable() {
+	var rows = [
+		[ 'ESTADO', 'STATUS', _('Coverage, operator, band, data, wwan IP, time connected and watchdog') ],
+		[ 'WIREGUARD', 'WIREGUARD', _('When each WireGuard tunnel last had contact with its server') ],
+		[ 'INCIDENCIAS', 'EVENTS', _('The last watchdog events, summarized') ],
+		[ 'DATOS', 'DATA', _('Renew the wwan connection') ],
+		[ 'RADIO', 'RADIO', _('Restart the modem radio') ],
+		[ 'MODEM', 'MODEM', _('Full modem restart') ],
+		[ 'TUNEL', 'TUNNEL', _('Restart the WireGuard tunnel') ],
+		[ 'REINICIAR', 'REBOOT', _('Reboot the router') ],
+		[ 'MODO 4G/AUTO/3G', 'MODE 4G/AUTO/3G', _('Change the network mode (automatic rollback)') ],
+		[ 'VIGILANTE SI/NO', 'WATCHDOG ON/OFF', _('Turn the watchdog on or off') ],
+		[ 'AYUDA', 'HELP', _('List of commands') ]
+	];
+	return E('table', { 'class': 'mm-sms', 'style': 'margin-top:.5em' }, [
+		E('tr', {}, [ E('th', {}, _('Spanish')), E('th', {}, _('English')), E('th', {}, _('What it does')) ])
+	].concat(rows.map(function(r) {
+		return E('tr', {}, [ E('td', { 'class': 'n' }, r[0]), E('td', { 'class': 'n' }, r[1]), E('td', { 'class': 't' }, r[2]) ]);
+	})));
+}
+
 Sms.prototype.buttons = function() {
-	return [ this.bRead, this.bDelSel, this.bDelAll, this.bSend, this.bUssd ];
+	return [ this.bRead, this.bDelSel, this.bDelAll, this.bSend, this.bUssd, this.bKey, this.bKeyDel ];
 };
 
 Sms.prototype.send = function(req) {
@@ -892,6 +945,8 @@ Sms.prototype.update = function(raw, resRaw, busy) {
 		dom.content(this.list, E('div', { 'class': 'mm-note' }, _('No SMS data yet.')));
 		return;
 	}
+
+	this.updateCmd(d.cmd || {});
 
 	var groups = smsGroups(d.recv && d.recv.msg);
 	this.title.textContent = groups.length ? _('Received messages (%d)').format(groups.length) : _('Received messages');
@@ -935,6 +990,53 @@ Sms.prototype.update = function(raw, resRaw, busy) {
 			]);
 		}))
 	] : '');
+};
+
+Sms.prototype.updateCmd = function(c) {
+	var st;
+	if (!c.enabled)
+		st = E('span', {}, _('Off (turn them on below and press “Save & Apply”)'));
+	else if (!c.key)
+		st = E('span', { 'class': 'mm-warn' }, _('On, but there is no key: save one'));
+	else if (!c.numbers)
+		st = E('span', { 'class': 'mm-warn' }, _('On, but there are no authorized numbers: add them below'));
+	else
+		st = E('span', { 'style': 'color:#3fb950' }, _('Active'));
+	dom.content(this.cmdInfo, E('table', {}, [
+		row(_('State'), st),
+		row(_('Key saved'), c.key ? _('Yes') : _('No')),
+		row(_('Authorized numbers'), String(c.numbers || 0)),
+		c.locked ? E('tr', {}, [ E('td', { 'class': 'k' }, _('Locked')),
+			E('td', { 'class': 'mm-warn' }, _('After 3 wrong keys: %d min left').format(Math.ceil(c.locked / 60))) ]) : ''
+	]));
+	if (c.key !== this.keySaved) {
+		this.keySaved = c.key;
+		this.loadKey();
+	}
+};
+
+/* The saved key is shown hidden, with a Show button */
+Sms.prototype.loadKey = function() {
+	var self = this;
+	return L.resolveDefault(fs.read(SETTINGS), '').then(function(txt) {
+		var c = parseSettings(txt);
+		if (!self.keyTouched)
+			self.key.value = (c.cmd && c.cmd.key) || '';
+	});
+};
+
+Sms.prototype.keyOp = function(remove) {
+	var self = this, k = this.key.value.trim();
+	if (!remove && !/^[A-Za-z0-9]{4,32}$/.test(k))
+		return ui.addNotification(null, E('p', {}, _('The key must have 4 to 32 letters or digits, without spaces.')), 'warning');
+	confirmBox(remove ? _('Remove key') : _('Save key'), [
+		remove ? _('The key will be removed and SMS commands will stop working until a new one is saved.')
+			: _('This key will be needed at the start of every SMS command. Upper and lower case are the same.')
+	], remove ? _('Remove key') : _('Save key'), function() {
+		self.keyTouched = false;
+		if (remove) self.key.value = '';
+		self.send({ action: 'sms_key', key: remove ? '' : k });
+	});
 };
 
 Sms.prototype.delOp = function(all) {
@@ -1256,6 +1358,17 @@ return view.extend({
 		/* --- SMS (sent and deleted by the service) --- */
 		o = s.taboption('sms', form.DummyValue, '_sms');
 		o.render = function() { return sms.node; };
+
+		o = s.taboption('sms', form.Flag, 'sms_cmd', _('SMS commands enabled'),
+			_('Carry out commands received by SMS from the authorized numbers (see “SMS commands” above).'));
+		o.default = '0';
+		o.rmempty = false;
+
+		o = s.taboption('sms', form.DynamicList, 'sms_numbers', _('Authorized numbers'),
+			_('Only SMS from these numbers can run commands. International format, for example 34600123456 (a + and spaces are ignored).'));
+		o.validate = function(id, v) {
+			return (!v || /^\+?[0-9 ]{3,24}$/.test(v)) ? true : _('Digits only, optionally with + and spaces');
+		};
 
 		o = s.taboption('sms', form.Value, 'sms_interval', _('SMS read interval (s)'),
 			_('How often the messages stored on the SIM are read. 0 = only when you press “Read now”. Saved with “Save & Apply”.'));

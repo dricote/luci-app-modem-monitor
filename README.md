@@ -79,6 +79,34 @@ The saved PIN and APN password are kept in `/etc/modem-monitor/settings` (mode 6
 
 Messages are read and sent by the service, which is the only process that talks to the modem.
 
+### SMS commands
+When the data connection or the VPN tunnel is down, SMS usually still arrive. The router can then be checked and recovered by SMS. This is off by default; it is set up in the **SMS** tab (**SMS commands enabled**, **Authorized numbers** and an **Access key**).
+
+Send `key command` from an authorized number, for example `1234 STATUS`. Upper and lower case are the same, and the answer comes back by SMS in the language of the command:
+
+| Spanish | English | What it does |
+|---|---|---|
+| `ESTADO` | `STATUS` | Coverage, operator, band, data, wwan IP, time connected and watchdog |
+| `WIREGUARD` | `WIREGUARD` | When each WireGuard tunnel last had contact with its server |
+| `INCIDENCIAS` | `EVENTS` | The last watchdog events, summarized |
+| `DATOS` | `DATA` | Renew the wwan connection |
+| `RADIO` | `RADIO` | Restart the modem radio |
+| `MODEM` | `MODEM` | Full modem restart |
+| `TUNEL` | `TUNNEL` | Restart the WireGuard tunnel |
+| `REINICIAR` | `REBOOT` | Reboot the router |
+| `MODO 4G/AUTO/3G` | `MODE 4G/AUTO/3G` | Change the network mode (automatic rollback) |
+| `VIGILANTE SI/NO` | `WATCHDOG ON/OFF` | Turn the watchdog on or off |
+| `AYUDA` | `HELP` | List of commands |
+
+`WIREGUARD`, `RADIO` and `MODEM` are the same in both languages; they answer in the LuCI language.
+
+Safety:
+- Only SMS from an authorized number **and** with the right key run a command; the sender of an SMS can be faked, so the key matters.
+- The command SMS is deleted from the SIM **before** it is carried out, so it never runs twice (a reboot cannot loop). Messages already on the SIM when the service starts are never run.
+- After 3 wrong keys, commands are locked for 30 minutes.
+- Every command is written to the event log, with the number that sent it.
+- Messages are read every "SMS read interval" seconds (every minute if it is 0), so a command can take that long to be carried out.
+
 ## Install
 
 The release packages are signed. To install them from **System → Software**, the router first has to trust the signing key:
@@ -215,6 +243,34 @@ El PIN y la contraseña del APN guardados están en `/etc/modem-monitor/settings
 - **Código USSD:** envía un código (por ejemplo, la consulta de saldo) y muestra la respuesta del operador. En modo «Solo 4G» algunos operadores no responden a los códigos USSD.
 
 Los mensajes los lee y los envía el servicio, que es el único proceso que habla con el módem.
+
+#### Órdenes por SMS
+Cuando se cae la conexión de datos o el túnel VPN, normalmente los SMS siguen llegando. Así se puede consultar y recuperar el router por SMS. Viene desactivado; se configura en la pestaña **SMS** (**Órdenes por SMS activadas**, **Números autorizados** y una **Clave de acceso**).
+
+Envía `clave orden` desde un número autorizado, por ejemplo `1234 ESTADO`. Da igual mayúsculas o minúsculas, y la respuesta llega por SMS en el idioma de la orden:
+
+| Español | Inglés | Qué hace |
+|---|---|---|
+| `ESTADO` | `STATUS` | Cobertura, operador, banda, datos, IP de wwan, tiempo conectado y vigilante |
+| `WIREGUARD` | `WIREGUARD` | Cuándo tuvo cada túnel WireGuard el último contacto con su servidor |
+| `INCIDENCIAS` | `EVENTS` | Las últimas incidencias del vigilante, resumidas |
+| `DATOS` | `DATA` | Renovar la conexión wwan |
+| `RADIO` | `RADIO` | Reiniciar la radio del módem |
+| `MODEM` | `MODEM` | Reinicio completo del módem |
+| `TUNEL` | `TUNNEL` | Reiniciar el túnel WireGuard |
+| `REINICIAR` | `REBOOT` | Reiniciar el router |
+| `MODO 4G/AUTO/3G` | `MODE 4G/AUTO/3G` | Cambiar el modo de red (con marcha atrás automática) |
+| `VIGILANTE SI/NO` | `WATCHDOG ON/OFF` | Activar o desactivar el vigilante |
+| `AYUDA` | `HELP` | Lista de órdenes |
+
+`WIREGUARD`, `RADIO` y `MODEM` se escriben igual en los dos idiomas; responden en el idioma de LuCI.
+
+Seguridad:
+- Solo ejecutan una orden los SMS de un número autorizado **y** con la clave correcta; el remitente de un SMS se puede falsificar, por eso importa la clave.
+- El SMS de la orden se borra de la SIM **antes** de ejecutarla, así que nunca se ejecuta dos veces (un reinicio no puede repetirse sin parar). Los mensajes que ya estaban en la SIM al arrancar el servicio no se ejecutan nunca.
+- Tras 3 claves incorrectas, las órdenes se bloquean 30 minutos.
+- Cada orden queda en el registro de incidencias, con el número que la envió.
+- Los mensajes se leen cada «Intervalo de lectura de SMS» segundos (cada minuto si es 0), así que una orden puede tardar ese tiempo en ejecutarse.
 
 ### Instalación
 

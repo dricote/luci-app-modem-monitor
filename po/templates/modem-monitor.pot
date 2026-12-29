@@ -50,6 +50,10 @@ msgid "3G only"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "4 to 32 letters or digits"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "4 to 8 digits"
 msgstr ""
 
@@ -59,6 +63,18 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "4G only"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Access key"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Active"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "After 3 wrong keys: %d min left"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -122,6 +138,10 @@ msgid "Authentication"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Authorized numbers"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Automatic"
 msgstr ""
 
@@ -146,11 +166,19 @@ msgid "Cancel"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Carry out commands received by SMS from the authorized numbers (see “SMS commands” above)."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Change network mode and bands"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Change PIN"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Change the network mode (automatic rollback)"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -254,6 +282,10 @@ msgid "Coverage recovered: checking traffic"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Coverage, operator, band, data, wwan IP, time connected and watchdog"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Current APN"
 msgstr ""
 
@@ -294,6 +326,10 @@ msgid "Deleted %s, could not delete %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Digits only, optionally with + and spaces"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Disable PIN"
 msgstr ""
 
@@ -311,6 +347,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "eNB / sector"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "English"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -347,6 +387,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "From"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Full modem restart"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -414,6 +458,10 @@ msgid "Invalid IP type: nothing changed"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Invalid key (4 to 32 letters or digits): not saved"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Invalid message selection: nothing was deleted"
 msgstr ""
 
@@ -438,6 +486,10 @@ msgid "Kept in RAM. With a 10 s interval, 720 samples = 2 hours."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Key saved"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "last read %s"
 msgstr ""
 
@@ -451,6 +503,14 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Lights 1 to 3 bars according to the measured RSRP (with 2 dB of hysteresis). Without network registration the first one blinks."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "List of commands"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Locked"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -503,6 +563,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Message that could not be decoded"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Messages are read every “SMS read interval” seconds (every minute if it is 0), so a command can take that long to be carried out. Turn the commands on and add the authorized numbers below, then press “Save & Apply”."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -719,7 +783,19 @@ msgid "Number stored on the SIM"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Off (turn them on below and press “Save & Apply”)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "OK"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "On, but there are no authorized numbers: add them below"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "On, but there is no key: save one"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -728,6 +804,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Only profile 1 (data) is changed; the modem’s IMS profile is never touched. If wwan carries no real traffic with the new APN within %s, the previous one is restored automatically."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Only SMS from these numbers can run commands. International format, for example 34600123456 (a + and spaces are ignored)."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -867,6 +947,14 @@ msgid "Registration denied"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Remove key"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Renew the wwan connection"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "renew wwan"
 msgstr ""
 
@@ -879,11 +967,23 @@ msgid "restart the modem"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Restart the modem radio"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "restart the modem radio"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Restart the WireGuard tunnel"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Rollback time (s)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Save key"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -912,6 +1012,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Send SMS"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Send “key command” from an authorized number, for example: 1234 STATUS. Upper and lower case are the same, and the answer comes back in the language of the command."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -967,6 +1071,54 @@ msgid "SMS"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command carried out: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command from %s not run: the message could not be deleted"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command from %s: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command key"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command key removed: SMS commands do not work until a new one is saved"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command key saved"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command with a wrong key from %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS command: reboot the router"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS commands"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS commands enabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "SMS commands locked for %s min after %s wrong keys"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "SMS read interval (s)"
 msgstr ""
 
@@ -975,7 +1127,15 @@ msgid "SMS sent to %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Spanish"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Starting"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "State"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -1019,11 +1179,27 @@ msgid "The code %s will be sent to the operator."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The command SMS is deleted from the SIM before it is carried out, so it never runs twice. Messages already on the SIM when the service starts are never run. After 3 wrong keys, commands are locked for 30 minutes. Every command is written to the event log."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "The data is %d s old: the service is not updating."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The key must have 4 to 32 letters or digits, without spaces."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The key will be removed and SMS commands will stop working until a new one is saved."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "the last read failed"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "The last watchdog events, summarized"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -1163,6 +1339,10 @@ msgid "These characters cannot be sent: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "This key will be needed at the start of every SMS command. Upper and lower case are the same."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "This PIN will be saved on the router without sending it to the SIM. It will only be used if a SIM asks for a PIN at boot (a single attempt)."
 msgstr ""
 
@@ -1176,6 +1356,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "ttyUSB2 recommended; it leaves ttyUSB1 free for sending AT commands by hand."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Turn the watchdog on or off"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -1231,6 +1415,10 @@ msgid "Very weak"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "waiting for traffic after an SMS command"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "waiting for traffic with the new APN"
 msgstr ""
 
@@ -1256,6 +1444,14 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Weak"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "What it does"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "When each WireGuard tunnel last had contact with its server"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
