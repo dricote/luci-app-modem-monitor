@@ -50,7 +50,7 @@ The page is at **Status → 4G Modem**. It has four tabs.
 - **Network and cell:** operator, technology, band, TAC, Cell ID and eNB/sector.
 - **APN and wwan:** the current APN, the wwan IP and how long the connection has been up.
 - **Coverage LEDs:** the router's three LEDs show 1 to 3 bars, based on the measured RSRP with hysteresis. The first LED blinks when the modem is not registered on the network.
-- **Data connection untouched:** the app only reads the modem; it never changes the wwan connection.
+- **Read only:** this part only reads the modem. The connection is only touched by the watchdog, by modem management and by SMS commands.
 
 ### Connection watchdog
 The watchdog checks that **real traffic** comes in through wwan. If almost nothing comes in, it pings test targets over the 4G link (never through a VPN tunnel). After several failed checks in a row, it recovers the link step by step, waiting after each step to see whether the link is back:
@@ -219,7 +219,7 @@ La página está en **Estado → Módem 4G** y tiene cuatro pestañas.
 - **Red y celda:** operador, tecnología, banda, TAC, Cell ID y eNB/sector.
 - **APN y wwan:** el APN actual, la IP de wwan y el tiempo que lleva conectado.
 - **LED de cobertura:** los tres LED del router muestran de 1 a 3 barras según el RSRP medido, con histéresis. El primero parpadea cuando el módem no está registrado en la red.
-- **Conexión de datos intacta:** la app solo lee el módem; nunca cambia la conexión wwan.
+- **Solo lectura:** esta parte solo lee el módem. La conexión solo la tocan el vigilante, la gestión del módem y las órdenes por SMS.
 
 #### Vigilante de conexión
 El vigilante comprueba que entra **tráfico real** por wwan. Si casi no entra nada, hace ping a los destinos de prueba por el 4G (nunca por un túnel VPN). Tras varias comprobaciones fallidas seguidas, recupera el enlace paso a paso y, después de cada paso, espera a ver si ha vuelto:
