@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+- The list of sent SMS is kept when the service restarts (for example after "Save & Apply"); it is only emptied when the router reboots.
+- The APN authentication "None" has its own translation context, so LuCI's general translation does not replace it (Spanish: "Ninguna").
+
 ## 1.4.0
 - New **SMS** tab:
   - received messages stored on the SIM, with long messages joined, SIM memory usage and deleting;

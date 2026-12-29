@@ -686,6 +686,7 @@ msgid "No watchdog data."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgctxt "APN authentication"
 msgid "None"
 msgstr ""
 
@@ -810,11 +811,11 @@ msgid "Ready"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "reboot the router"
+msgid "Reboot the router"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "Reboot the router"
+msgid "reboot the router"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js

@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.4.0 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.4.1 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -200,7 +200,8 @@ var DAEMON_FIXED = {
 	'Automatic': _('Automatic'),
 	'3G only': _('3G only'),
 	'4G only': _('4G only'),
-	'None': _('None')
+	/* own context, so LuCI's general translation of "None" is not used */
+	'None': _('None', 'APN authentication')
 };
 
 var DAEMON_RE = DAEMON_SRC.map(function(t) {
@@ -520,7 +521,7 @@ function Mgmt(st) {
 
 	this.apn = inp('text', st.apn, 'internet');
 	this.pdp = sel([['IP', 'IPv4'], ['IPV4V6', 'IPv4 + IPv6']], mg.pdp || 'IP');
-	this.auth = sel([['0', _('None')], ['1', 'PAP'], ['2', 'CHAP']], mg.auth || '0');
+	this.auth = sel([['0', _('None', 'APN authentication')], ['1', 'PAP'], ['2', 'CHAP']], mg.auth || '0');
 	this.user = inp('text', mg.user, '');
 	this.pass = inp('password', '', '');
 	this.mode = sel([['03', _('4G only')], ['00', _('Automatic (4G/3G)')], ['02', _('3G only')]], mg.mode || '03');

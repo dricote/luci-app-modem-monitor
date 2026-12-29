@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# modem-monitor v1.4.0
+# modem-monitor v1.4.1
 # Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
 #
 # Reads the modem's radio status over AT commands (sms_tool) without touching
@@ -99,7 +99,7 @@ SIM_WAIT=60         # max. s to wait for the SIM to answer at boot
 
 # SMS
 SMSF=$OUT/sms.json
-SENTF=$OUT/sms-sent       # SMS sent since boot (RAM): ts<TAB>number<TAB>text
+SENTF=$OUT/sms-sent       # SMS sent since boot (RAM, kept when the service restarts): ts<TAB>number<TAB>text
 SENT_MAX=20
 
 config_load modem-monitor
@@ -1082,7 +1082,6 @@ sim_boot_pin
 init_modem
 read_mgmt
 [ -f "$EVLOG" ] && WD_LAST=$(tail -n 1 "$EVLOG")
-rm -f "$SENTF"
 SMS_RECV=""; SMS_MEM=""; SMS_USED=""; SMS_TOTAL=""
 sms_write false
 
