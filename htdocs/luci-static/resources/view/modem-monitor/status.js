@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.5.0 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.6.0 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -316,6 +316,9 @@ var CSS = [
 	'.mm-mg{display:grid;gap:1em;grid-template-columns:repeat(2,minmax(0,1fr))}',
 	'@media (max-width:900px){.mm-mg{grid-template-columns:1fr}}',
 	'.mm-mg .mm-card h3{margin-bottom:.5em}',
+	'.mm-stack{display:grid;gap:1em}',
+	'.mm-cmd{display:grid;gap:1em 2em;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}',
+	'@media (max-width:900px){.mm-cmd{grid-template-columns:1fr}}',
 	'.mm-f{display:flex;flex-wrap:wrap;gap:.5em 1em;align-items:center;margin:.35em 0}',
 	'.mm-f label{min-width:9.5em;opacity:.8}',
 	'.mm-f input,.mm-f select{min-width:12em}',
@@ -855,34 +858,45 @@ function Sms() {
 
 	this.node = E('div', {}, [
 		this.res,
+		E('div', { 'class': 'mm-stack' }, [
+		/* full width: received messages and, below them, the ones sent */
+		E('div', { 'class': 'mm-card' }, [
+			this.title, this.mem, this.list,
+			E('div', { 'class': 'mm-act' }, [ this.bRead, this.bDelSel, this.bDelAll ]),
+			this.sentBox
+		]),
+		/* two short forms side by side */
 		E('div', { 'class': 'mm-mg' }, [
-			E('div', { 'class': 'mm-card' }, [
-				this.title, this.mem, this.list,
-				E('div', { 'class': 'mm-act' }, [ this.bRead, this.bDelSel, this.bDelAll ])
-			]),
 			card(_('Send SMS'), [
 				field(_('Number'), this.number),
 				E('div', { 'class': 'mm-f mm-wide' }, [ E('label', {}, _('Message')), this.text ]),
 				this.count,
 				E('div', { 'class': 'mm-act' }, [ this.bSend ]),
 				E('div', { 'class': 'mm-note' }, _('Number in international format without +, for example 34600123456. Short service numbers (fewer than 6 digits) go as they are.')),
-				E('div', { 'class': 'mm-note' }, _('One SMS of up to 160 basic characters. Besides ñ, ü, ¿ and ¡, accents are removed (á becomes a) and other special characters cannot be sent. This is a limit of sms_tool.')),
-				this.sentBox
+				E('div', { 'class': 'mm-note' }, _('One SMS of up to 160 basic characters. Besides ñ, ü, ¿ and ¡, accents are removed (á becomes a) and other special characters cannot be sent. This is a limit of sms_tool.'))
 			]),
 			card(_('USSD code'), [
 				field(_('Code'), this.code),
 				E('div', { 'class': 'mm-act' }, [ this.bUssd ]),
 				E('div', { 'class': 'mm-note' }, _('The answer from the operator appears at the top of this tab. Some codes change services on your line: only send codes you know. In “4G only” mode some operators do not answer USSD codes.'))
-			]),
-			card(_('SMS commands'), [
-				this.cmdInfo,
-				field(_('Access key'), secret(this.key)),
-				E('div', { 'class': 'mm-act' }, [ this.bKey, this.bKeyDel ]),
-				E('div', { 'class': 'mm-note' }, _('Send “key command” from an authorized number, for example: 1234 STATUS. Upper and lower case are the same, and the answer comes back in the language of the command.')),
-				cmdTable(),
-				E('div', { 'class': 'mm-note' }, _('The command SMS is deleted from the SIM before it is carried out, so it never runs twice. Messages already on the SIM when the service starts are never run. After 3 wrong keys, commands are locked for 30 minutes. Every command is written to the event log.')),
-				E('div', { 'class': 'mm-note' }, _('Messages are read every “SMS read interval” seconds (every minute if it is 0), so a command can take that long to be carried out. Turn the commands on and add the authorized numbers below, then press “Save & Apply”.'))
 			])
+		]),
+		/* full width: settings on the left, list of commands on the right */
+		card(_('SMS commands'), [
+			E('div', { 'class': 'mm-cmd' }, [
+				E('div', {}, [
+					this.cmdInfo,
+					field(_('Access key'), secret(this.key)),
+					E('div', { 'class': 'mm-act' }, [ this.bKey, this.bKeyDel ]),
+					E('div', { 'class': 'mm-note', 'style': 'margin-top:.8em' }, _('The command SMS is deleted from the SIM before it is carried out, so it never runs twice. Messages already on the SIM when the service starts are never run. After 3 wrong keys, commands are locked for 30 minutes. Every command is written to the event log.')),
+					E('div', { 'class': 'mm-note' }, _('Messages are read every “SMS read interval” seconds (every minute if it is 0), so a command can take that long to be carried out. Turn the commands on and add the authorized numbers below, then press “Save & Apply”.'))
+				]),
+				E('div', {}, [
+					E('div', { 'class': 'mm-note', 'style': 'margin-top:0' }, _('Send “key command” from an authorized number, for example: 1234 STATUS. Upper and lower case are the same, and the answer comes back in the language of the command.')),
+					cmdTable()
+				])
+			])
+		])
 		])
 	]);
 }
@@ -893,13 +907,19 @@ function cmdTable() {
 		[ 'ESTADO', 'STATUS', _('Coverage, operator, band, data, wwan IP, time connected and watchdog') ],
 		[ 'WIREGUARD', 'WIREGUARD', _('When each WireGuard tunnel last had contact with its server') ],
 		[ 'INCIDENCIAS', 'EVENTS', _('The last watchdog events, summarized') ],
+		[ 'SISTEMA', 'SYSTEM', _('Time on, free memory, load and free flash of the router') ],
+		[ 'TRAFICO', 'TRAFFIC', _('Data received and sent over 4G since the interface came up') ],
+		[ 'CLIENTES', 'CLIENTS', _('Devices connected by WiFi and active on the LAN') ],
+		[ 'BANDAS', 'BANDS', _('Allowed LTE bands, band in use and network mode') ],
 		[ 'DATOS', 'DATA', _('Renew the wwan connection') ],
 		[ 'RADIO', 'RADIO', _('Restart the modem radio') ],
 		[ 'MODEM', 'MODEM', _('Full modem restart') ],
 		[ 'TUNEL', 'TUNNEL', _('Restart the WireGuard tunnel') ],
 		[ 'REINICIAR', 'REBOOT', _('Reboot the router') ],
 		[ 'MODO 4G/AUTO/3G', 'MODE 4G/AUTO/3G', _('Change the network mode (automatic rollback)') ],
+		[ 'BANDAS TODAS', 'BANDS ALL', _('Allow every LTE band of the modem (automatic rollback)') ],
 		[ 'VIGILANTE SI/NO', 'WATCHDOG ON/OFF', _('Turn the watchdog on or off') ],
+		[ 'WIFI SI/NO', 'WIFI ON/OFF', _('Turn the router WiFi on or off') ],
 		[ 'AYUDA', 'HELP', _('List of commands') ]
 	];
 	return E('table', { 'class': 'mm-sms', 'style': 'margin-top:.5em' }, [
@@ -981,7 +1001,7 @@ Sms.prototype.update = function(raw, resRaw, busy) {
 
 	var sent = (d.sent || []).slice().reverse();
 	dom.content(this.sentBox, sent.length ? [
-		E('div', { 'class': 'mm-note', 'style': 'margin-top:.8em' }, _('Sent since the last boot:')),
+		E('h3', { 'style': 'margin:1.2em 0 .5em' }, _('Sent since the last boot')),
 		E('table', { 'class': 'mm-sms' }, sent.map(function(m) {
 			return E('tr', {}, [
 				E('td', { 'class': 'd' }, new Date(m.ts * 1000).toLocaleString()),

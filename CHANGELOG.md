@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0
+- New SMS commands: SYSTEM (time on, free memory, load, free flash), TRAFFIC (4G data received and sent), CLIENTS (devices on WiFi and on the LAN), BANDS (allowed LTE bands, band in use, mode), BANDS ALL (allow every LTE band, with automatic rollback) and WIFI ON/OFF. Spanish: SISTEMA, TRAFICO, CLIENTES, BANDAS, BANDAS TODAS, WIFI SI/NO.
+- HELP now answers with two SMS (information commands and actions), as the full list no longer fits in one.
+- SMS tab rearranged: received and sent messages at full width, the send and USSD forms side by side, and the SMS commands card at full width with the settings on the left and the list of commands on the right.
+
 ## 1.5.0
 - **SMS commands** (off by default): `key command` from an authorized number, in Spanish or English (STATUS, WIREGUARD, EVENTS, DATA, RADIO, MODEM, TUNNEL, REBOOT, MODE, WATCHDOG, HELP). The answer is sent back by SMS in the language of the command.
 - Safety: authorized numbers plus a key, the command SMS is deleted before it runs, messages present at start are never run, 3 wrong keys lock the commands for 30 minutes, and every command is logged.

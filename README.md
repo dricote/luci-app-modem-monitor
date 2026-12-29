@@ -93,16 +93,22 @@ Send `key command` from an authorized number, for example `1234 STATUS`. Upper a
 | `ESTADO` | `STATUS` | Coverage, operator, band, data, wwan IP, time connected and watchdog |
 | `WIREGUARD` | `WIREGUARD` | When each WireGuard tunnel last had contact with its server |
 | `INCIDENCIAS` | `EVENTS` | The last watchdog events, summarized |
+| `SISTEMA` | `SYSTEM` | Time on, free memory, load and free flash of the router |
+| `TRAFICO` | `TRAFFIC` | Data received and sent over 4G since the interface came up |
+| `CLIENTES` | `CLIENTS` | Devices connected by WiFi and active on the LAN |
+| `BANDAS` | `BANDS` | Allowed LTE bands, band in use and network mode |
 | `DATOS` | `DATA` | Renew the wwan connection |
 | `RADIO` | `RADIO` | Restart the modem radio |
 | `MODEM` | `MODEM` | Full modem restart |
 | `TUNEL` | `TUNNEL` | Restart the WireGuard tunnel |
 | `REINICIAR` | `REBOOT` | Reboot the router |
 | `MODO 4G/AUTO/3G` | `MODE 4G/AUTO/3G` | Change the network mode (automatic rollback) |
+| `BANDAS TODAS` | `BANDS ALL` | Allow every LTE band of the modem (automatic rollback) |
 | `VIGILANTE SI/NO` | `WATCHDOG ON/OFF` | Turn the watchdog on or off |
+| `WIFI SI/NO` | `WIFI ON/OFF` | Turn the router WiFi on or off |
 | `AYUDA` | `HELP` | List of commands |
 
-`WIREGUARD`, `RADIO` and `MODEM` are the same in both languages; they answer in the LuCI language.
+`WIREGUARD`, `RADIO`, `MODEM` and `WIFI` are the same in both languages; they answer in the LuCI language. `HELP` answers with two SMS.
 
 Safety:
 - Only SMS from an authorized number **and** with the right key run a command; the sender of an SMS can be faked, so the key matters.
@@ -262,16 +268,22 @@ Envía `clave orden` desde un número autorizado, por ejemplo `1234 ESTADO`. Da 
 | `ESTADO` | `STATUS` | Cobertura, operador, banda, datos, IP de wwan, tiempo conectado y vigilante |
 | `WIREGUARD` | `WIREGUARD` | Cuándo tuvo cada túnel WireGuard el último contacto con su servidor |
 | `INCIDENCIAS` | `EVENTS` | Las últimas incidencias del vigilante, resumidas |
+| `SISTEMA` | `SYSTEM` | Tiempo encendido, memoria libre, carga y flash libre del router |
+| `TRAFICO` | `TRAFFIC` | Datos recibidos y enviados por 4G desde que se activó la interfaz |
+| `CLIENTES` | `CLIENTS` | Aparatos conectados por WiFi y activos en la red local |
+| `BANDAS` | `BANDS` | Bandas LTE permitidas, banda en uso y modo de red |
 | `DATOS` | `DATA` | Renovar la conexión wwan |
 | `RADIO` | `RADIO` | Reiniciar la radio del módem |
 | `MODEM` | `MODEM` | Reinicio completo del módem |
 | `TUNEL` | `TUNNEL` | Reiniciar el túnel WireGuard |
 | `REINICIAR` | `REBOOT` | Reiniciar el router |
 | `MODO 4G/AUTO/3G` | `MODE 4G/AUTO/3G` | Cambiar el modo de red (con marcha atrás automática) |
+| `BANDAS TODAS` | `BANDS ALL` | Permitir todas las bandas LTE del módem (marcha atrás automática) |
 | `VIGILANTE SI/NO` | `WATCHDOG ON/OFF` | Activar o desactivar el vigilante |
+| `WIFI SI/NO` | `WIFI ON/OFF` | Encender o apagar el WiFi del router |
 | `AYUDA` | `HELP` | Lista de órdenes |
 
-`WIREGUARD`, `RADIO` y `MODEM` se escriben igual en los dos idiomas; responden en el idioma de LuCI.
+`WIREGUARD`, `RADIO`, `MODEM` y `WIFI` se escriben igual en los dos idiomas; responden en el idioma de LuCI. `AYUDA` responde con dos SMS.
 
 Seguridad:
 - Solo ejecutan una orden los SMS de un número autorizado **y** con la clave correcta; el remitente de un SMS se puede falsificar, por eso importa la clave.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# modem-monitor v1.5.0
+# modem-monitor v1.6.0
 # Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
 #
 # Reads the modem's radio status over AT commands (sms_tool) without touching
@@ -1048,11 +1048,11 @@ cmd_norm() {
 }
 
 # Language of a command word: es, en, or the LuCI language for the words
-# that are the same in both (WIREGUARD, RADIO, MODEM)
+# that are the same in both (WIREGUARD, RADIO, MODEM, WIFI)
 cmd_lang() {
 	case "$1" in
-		ESTADO|INCIDENCIAS|AYUDA|DATOS|TUNEL|REINICIAR|MODO|VIGILANTE) echo es ;;
-		STATUS|EVENTS|HELP|DATA|TUNNEL|REBOOT|MODE|WATCHDOG) echo en ;;
+		ESTADO|INCIDENCIAS|AYUDA|DATOS|TUNEL|REINICIAR|MODO|VIGILANTE|SISTEMA|TRAFICO|CLIENTES|BANDAS) echo es ;;
+		STATUS|EVENTS|HELP|DATA|TUNNEL|REBOOT|MODE|WATCHDOG|SYSTEM|TRAFFIC|CLIENTS|BANDS) echo en ;;
 		*) case "$(uci -q get luci.main.lang)" in es*) echo es ;; *) echo en ;; esac ;;
 	esac
 }
@@ -1061,7 +1061,8 @@ cmd_lang() {
 cmd_known() {
 	case "$1" in
 		ESTADO|STATUS|WIREGUARD|INCIDENCIAS|EVENTS|AYUDA|HELP|DATOS|DATA|RADIO|MODEM|\
-		TUNEL|TUNNEL|REINICIAR|REBOOT|MODO|MODE|VIGILANTE|WATCHDOG) return 0 ;;
+		TUNEL|TUNNEL|REINICIAR|REBOOT|MODO|MODE|VIGILANTE|WATCHDOG|\
+		SISTEMA|SYSTEM|TRAFICO|TRAFFIC|CLIENTES|CLIENTS|BANDAS|BANDS|WIFI) return 0 ;;
 	esac
 	return 1
 }
@@ -1193,12 +1194,106 @@ cmd_events() {
 	[ "$l" = es ] && echo "Incidencias: ${out%; }" || echo "Events: ${out%; }"
 }
 
+# The help does not fit in one SMS: two lines, sent as two messages
 cmd_help() {
 	if [ "$1" = es ]; then
-		echo "Formato: clave orden. ESTADO WIREGUARD INCIDENCIAS DATOS RADIO MODEM TUNEL REINICIAR MODO 4G/AUTO/3G VIGILANTE SI/NO AYUDA"
+		echo "Formato: clave orden. Consulta: ESTADO SISTEMA TRAFICO CLIENTES WIREGUARD INCIDENCIAS BANDAS AYUDA"
+		echo "Acciones: DATOS RADIO MODEM TUNEL REINICIAR MODO 4G/AUTO/3G BANDAS TODAS VIGILANTE SI/NO WIFI SI/NO"
 	else
-		echo "Format: key command. STATUS WIREGUARD EVENTS DATA RADIO MODEM TUNNEL REBOOT MODE 4G/AUTO/3G WATCHDOG ON/OFF HELP"
+		echo "Format: key command. Info: STATUS SYSTEM TRAFFIC CLIENTS WIREGUARD EVENTS BANDS HELP"
+		echo "Actions: DATA RADIO MODEM TUNNEL REBOOT MODE 4G/AUTO/3G BANDS ALL WATCHDOG ON/OFF WIFI ON/OFF"
 	fi
+}
+
+# Sends the help (one SMS per line)
+cmd_help_send() {
+	local line
+	cmd_help "$2" | while IFS= read -r line; do
+		sms_reply "$1" "$line"
+	done
+}
+
+# Size in KB / MB / GB with one decimal
+size_txt() {
+	awk -v b="${1:-0}" 'BEGIN {
+		if (b >= 1073741824) printf "%.1f GB", b / 1073741824
+		else if (b >= 1048576) printf "%.1f MB", b / 1048576
+		else printf "%.0f KB", b / 1024
+	}'
+}
+
+cmd_system() {
+	local l=$1 h up tot av load fl
+	h=$(uci -q get system.@system[0].hostname); h=${h:-OpenWrt}
+	up=$(dur_txt "$(cut -d. -f1 /proc/uptime)")
+	tot=$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)
+	av=$(awk '/^MemAvailable:/ { print $2 * 1024 }' /proc/meminfo)
+	load=$(cut -d' ' -f1-3 /proc/loadavg)
+	fl=$(df -k /overlay 2>/dev/null | awk 'NR == 2 { print $4 * 1024 }')
+	if [ "$l" = es ]; then
+		echo "$h: encendido $up | RAM disponible $(size_txt "$av") de $(size_txt "$tot") | carga $load${fl:+ | flash libre $(size_txt "$fl")}"
+	else
+		echo "$h: up $up | RAM available $(size_txt "$av") of $(size_txt "$tot") | load $load${fl:+ | flash free $(size_txt "$fl")}"
+	fi
+}
+
+cmd_traffic() {
+	local l=$1 rx tx
+	rx=$(cat /sys/class/net/usb0/statistics/rx_bytes 2>/dev/null)
+	tx=$(cat /sys/class/net/usb0/statistics/tx_bytes 2>/dev/null)
+	if [ -z "$rx" ]; then
+		[ "$l" = es ] && echo "No hay interfaz 4G (usb0)" || echo "No 4G interface (usb0)"
+		return
+	fi
+	# the counters start again when usb0 appears (modem or router restart)
+	if [ "$l" = es ]; then
+		echo "Trafico 4G desde que se activo usb0: recibido $(size_txt "$rx"), enviado $(size_txt "$tx")"
+	else
+		echo "4G traffic since usb0 came up: received $(size_txt "$rx"), sent $(size_txt "$tx")"
+	fi
+}
+
+cmd_clients() {
+	local l=$1 wifi=0 lan=0 dhcp=0 i n
+	for i in $(iw dev 2>/dev/null | awk '$1 == "Interface" { n = $2 } $1 == "type" && $2 == "AP" { print n }'); do
+		n=$(iw dev "$i" station dump 2>/dev/null | grep -c '^Station')
+		wifi=$((wifi + n))
+	done
+	# neighbours on the LAN bridge with a complete entry (flags 0x2)
+	lan=$(awk '$3 == "0x2" && $6 == "br-lan"' /proc/net/arp 2>/dev/null | wc -l)
+	[ -f /tmp/dhcp.leases ] && dhcp=$(wc -l < /tmp/dhcp.leases)
+	if [ "$l" = es ]; then
+		echo "Clientes: $wifi por WiFi, $lan activos en la red, $dhcp concesiones DHCP"
+	else
+		echo "Clients: $wifi on WiFi, $lan active on the LAN, $dhcp DHCP leases"
+	fi
+}
+
+cmd_bands() {
+	local l=$1 cur m
+	read_mgmt
+	cur=$(band_txt "$BAND" | sed 's/ (.*//')
+	case "$MODE" in 00) m=AUTO ;; 02) m=3G ;; 03) m=4G ;; *) m="?" ;; esac
+	if [ "$l" = es ]; then
+		echo "Bandas LTE permitidas: $(bands_txt "$LTEBANDS") | en uso: ${cur:-ninguna} | modo $m"
+	else
+		echo "Allowed LTE bands: $(bands_txt "$LTEBANDS") | in use: ${cur:-none} | mode $m"
+	fi
+}
+
+# Answer of a network mode / bands change made by req_mode
+cmd_mode_result() {
+	local l=$1 m
+	case "$RES_STATE" in
+		ok)
+			case "$RES_MSG" in
+				"No changes"*) [ "$l" = es ] && m="ya estaba asi" || m="it was already set" ;;
+				*) [ "$l" = es ] && m="aplicado, hay datos" || m="applied, data OK" ;;
+			esac ;;
+		restored) [ "$l" = es ] && m="sin datos en $APPLY_WAIT s: restaurado lo anterior" || m="no data within $APPLY_WAIT s: previous settings restored" ;;
+		*) [ "$l" = es ] && m="no aplicado ($RES_MSG)" || m="not applied ($RES_MSG)" ;;
+	esac
+	echo "$m"
 }
 
 # After an action that reconnects, the watchdog waits again for real traffic
@@ -1223,7 +1318,7 @@ cmd_run() {
 		ESTADO|STATUS) sms_reply "$num" "$(cmd_status "$l")" ;;
 		WIREGUARD) sms_reply "$num" "$(cmd_wireguard "$l")" ;;
 		INCIDENCIAS|EVENTS) sms_reply "$num" "$(cmd_events "$l")" ;;
-		AYUDA|HELP) sms_reply "$num" "$(cmd_help "$l")" ;;
+		AYUDA|HELP) cmd_help_send "$num" "$l" ;;
 		DATOS|DATA)
 			REQ_BUSY=2
 			ifup wwan
@@ -1275,26 +1370,59 @@ cmd_run() {
 				4G) RQ_MODE=03 ;;
 				AUTO) RQ_MODE=00 ;;
 				3G) RQ_MODE=02 ;;
-				*) sms_reply "$num" "$(cmd_help "$l")"; return ;;
+				*) cmd_help_send "$num" "$l"; return ;;
 			esac
 			RQ_ID="sms"; RQ_ACT="mode"; RQ_BANDS=""
 			req_mode
-			case "$RES_STATE" in
-				ok)
-					case "$RES_MSG" in
-						"No changes"*) [ "$l" = es ] && m="ya estaba asi" || m="it was already set" ;;
-						*) [ "$l" = es ] && m="aplicado, hay datos" || m="applied, data OK" ;;
-					esac ;;
-				restored) [ "$l" = es ] && m="sin datos en $APPLY_WAIT s: restaurado el modo anterior" || m="no data within $APPLY_WAIT s: previous mode restored" ;;
-				*) [ "$l" = es ] && m="no aplicado ($RES_MSG)" || m="not applied ($RES_MSG)" ;;
-			esac
+			m=$(cmd_mode_result "$l")
 			[ "$l" = es ] && sms_reply "$num" "MODO $a: $m" || sms_reply "$num" "MODE $a: $m"
+			;;
+		SISTEMA|SYSTEM) sms_reply "$num" "$(cmd_system "$l")" ;;
+		TRAFICO|TRAFFIC) sms_reply "$num" "$(cmd_traffic "$l")" ;;
+		CLIENTES|CLIENTS) sms_reply "$num" "$(cmd_clients "$l")" ;;
+		BANDAS|BANDS)
+			case "$a" in
+				"") sms_reply "$num" "$(cmd_bands "$l")" ;;
+				TODAS|ALL)
+					# every LTE band the modem supports, keeping the network mode
+					read_mgmt
+					if [ -z "$LTECAP" ] || [ -z "$MODE" ]; then
+						[ "$l" = es ] && sms_reply "$num" "No se pudieron leer las bandas del modem" || sms_reply "$num" "Could not read the modem bands"
+						return
+					fi
+					RQ_ID="sms"; RQ_ACT="mode"; RQ_MODE=$MODE; RQ_BANDS=$LTECAP
+					req_mode
+					m=$(cmd_mode_result "$l")
+					[ "$l" = es ] && sms_reply "$num" "BANDAS TODAS: $m" || sms_reply "$num" "BANDS ALL: $m"
+					;;
+				*) cmd_help_send "$num" "$l" ;;
+			esac
+			;;
+		WIFI)
+			case "$a" in
+				SI|ON) r=0 ;;
+				NO|OFF) r=1 ;;
+				*) cmd_help_send "$num" "$l"; return ;;
+			esac
+			m=$(uci -q show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p")
+			if [ -z "$m" ]; then
+				[ "$l" = es ] && sms_reply "$num" "Este router no tiene WiFi" || sms_reply "$num" "This router has no WiFi"
+				return
+			fi
+			for i in $m; do uci -q set "wireless.$i.disabled=$r"; done
+			uci -q commit wireless
+			wifi reload > /dev/null 2>&1
+			if [ "$l" = es ]; then
+				[ "$r" = 0 ] && sms_reply "$num" "WiFi encendido" || sms_reply "$num" "WiFi apagado"
+			else
+				[ "$r" = 0 ] && sms_reply "$num" "WiFi on" || sms_reply "$num" "WiFi off"
+			fi
 			;;
 		VIGILANTE|WATCHDOG)
 			case "$a" in
 				SI|ON) r=1 ;;
 				NO|OFF) r=0 ;;
-				*) sms_reply "$num" "$(cmd_help "$l")"; return ;;
+				*) cmd_help_send "$num" "$l"; return ;;
 			esac
 			if [ "$l" = es ]; then
 				[ "$r" = 1 ] && m="Vigilante activado" || m="Vigilante desactivado"
@@ -1373,7 +1501,7 @@ $sig
 		# Right key but unknown command or extra words: answer with the help
 		if ! cmd_known "$c" || [ $# -gt 3 ]; then
 			log "SMS command from $S not understood: answering with the help"
-			sms_reply "$S" "$(cmd_help "$l")"
+			cmd_help_send "$S" "$l"
 			continue
 		fi
 		wd_event "SMS command from $S: $c${a:+ $a}"
@@ -1383,7 +1511,7 @@ $sig
 		[ "$RES_STATE" = running ] && res_write ok "SMS command carried out: $c${a:+ $a}"
 		[ "$REQ_BUSY" = 2 ] && cmd_wd_rearm
 		REQ_BUSY=0
-		RQ_ID=""; RQ_ACT=""; RQ_MODE=""
+		RQ_ID=""; RQ_ACT=""; RQ_MODE=""; RQ_BANDS=""
 	done
 	CMD_BASE=1
 	return $changed

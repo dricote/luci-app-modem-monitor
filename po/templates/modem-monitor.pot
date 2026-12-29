@@ -78,11 +78,19 @@ msgid "After 3 wrong keys: %d min left"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allow every LTE band of the modem (automatic rollback)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Allow rebooting the router (last step)"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Allowed (last step)"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allowed LTE bands, band in use and network mode"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -298,6 +306,10 @@ msgid "Current PIN"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Data received and sent over 4G since the interface came up"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Date"
 msgstr ""
 
@@ -323,6 +335,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Deleted %s, could not delete %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Devices connected by WiFi and active on the LAN"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -1031,7 +1047,7 @@ msgid "sent"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "Sent since the last boot:"
+msgid "Sent since the last boot"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
@@ -1355,7 +1371,15 @@ msgid "Tick the messages to delete."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Time on, free memory, load and free flash of the router"
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "ttyUSB2 recommended; it leaves ttyUSB1 free for sending AT commands by hand."
+msgstr ""
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Turn the router WiFi on or off"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js

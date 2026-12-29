@@ -84,12 +84,20 @@ msgid "After 3 wrong keys: %d min left"
 msgstr "Tras 3 claves incorrectas: quedan %d min"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allow every LTE band of the modem (automatic rollback)"
+msgstr "Permitir todas las bandas LTE del módem (marcha atrás automática)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Allow rebooting the router (last step)"
 msgstr "Permitir reiniciar el router (último paso)"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Allowed (last step)"
 msgstr "Permitido (último paso)"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Allowed LTE bands, band in use and network mode"
+msgstr "Bandas LTE permitidas, banda en uso y modo de red"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "An SMS will be sent to %s. Your operator may charge for it."
@@ -304,6 +312,10 @@ msgid "Current PIN"
 msgstr "PIN actual"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Data received and sent over 4G since the interface came up"
+msgstr "Datos recibidos y enviados por 4G desde que se activó la interfaz"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Date"
 msgstr "Fecha"
 
@@ -330,6 +342,10 @@ msgstr "Borrar seleccionados"
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Deleted %s, could not delete %s"
 msgstr "Borrados %s, no se han podido borrar %s"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Devices connected by WiFi and active on the LAN"
+msgstr "Aparatos conectados por WiFi y activos en la red local"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Digits only, optionally with + and spaces"
@@ -1037,8 +1053,8 @@ msgid "sent"
 msgstr "enviado"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
-msgid "Sent since the last boot:"
-msgstr "Enviados desde el último arranque:"
+msgid "Sent since the last boot"
+msgstr "Enviados desde el último arranque"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Service configuration"
@@ -1361,8 +1377,16 @@ msgid "Tick the messages to delete."
 msgstr "Marca los mensajes que quieres borrar."
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Time on, free memory, load and free flash of the router"
+msgstr "Tiempo encendido, memoria libre, carga y flash libre del router"
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "ttyUSB2 recommended; it leaves ttyUSB1 free for sending AT commands by hand."
 msgstr "ttyUSB2 recomendado; deja ttyUSB1 libre para lanzar comandos AT a mano."
+
+#: htdocs/luci-static/resources/view/modem-monitor/status.js
+msgid "Turn the router WiFi on or off"
+msgstr "Encender o apagar el WiFi del router"
 
 #: htdocs/luci-static/resources/view/modem-monitor/status.js
 msgid "Turn the watchdog on or off"

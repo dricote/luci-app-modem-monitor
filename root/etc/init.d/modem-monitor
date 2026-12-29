@@ -1,6 +1,6 @@
 #!/bin/sh /etc/rc.common
 # SPDX-License-Identifier: Apache-2.0
-# modem-monitor v1.5.0 - procd service
+# modem-monitor v1.6.0 - procd service
 # /etc/config/modem-monitor is declared as a service file: when the settings
 # are saved (Save & Apply) procd sees the change and restarts the service so
 # it uses the new values.
