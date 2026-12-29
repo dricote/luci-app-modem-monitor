@@ -12,7 +12,7 @@ It talks to the modem over AT commands, so it may work on routers with similar m
 
 ## What it does
 
-The page is at **Status → 4G Modem**. It has three tabs.
+The page is at **Status → 4G Modem**. It has four tabs.
 
 ### Reading and LEDs
 - **Signal:** RSRP, RSRQ, SINR and RSSI, each with a quality meter and a history chart.
@@ -44,6 +44,13 @@ Every action is written to a persistent event log, along with the radio situatio
 The modem's own APN auto-provisioning is kept: modem-monitor never writes the APN unless you ask it to.
 
 The saved PIN and APN password are kept in `/etc/modem-monitor/settings` (mode 600). LuCI shows them hidden, with a Show button.
+
+### SMS
+- **Received messages:** the messages stored on the SIM, newest first. Long messages that arrive in several parts are shown joined. They are read every minute (configurable; 0 = only on request) and can be deleted one by one or all at once. The tab shows how full the SIM memory is.
+- **Send SMS:** one SMS of up to 160 basic characters. The `sms_tool` shipped with OpenWrt only sends basic (GSM 7-bit) characters, so besides ñ, ü, ¿ and ¡, accents are removed (á becomes a) and other special characters are refused. The number goes in international format without `+` (for example `34600123456`); short service numbers go as they are. The messages sent since the last boot are listed.
+- **USSD code:** sends a code (for example a balance query) and shows the operator's answer. In "4G only" mode some operators do not answer USSD codes.
+
+Messages are read and sent by the service, which is the only process that talks to the modem.
 
 ## Install
 
@@ -115,7 +122,7 @@ Se comunica con el módem por comandos AT, así que puede funcionar en routers c
 
 ### Qué hace
 
-La página está en **Estado → Módem 4G** y tiene tres pestañas.
+La página está en **Estado → Módem 4G** y tiene cuatro pestañas.
 
 #### Lectura y LED
 - **Señal:** RSRP, RSRQ, SINR y RSSI, cada uno con su indicador de calidad y su gráfica de histórico.
@@ -147,6 +154,13 @@ Cada acción queda en un registro de incidencias persistente, junto con la situa
 Se mantiene la configuración automática del APN que hace el módem: modem-monitor nunca escribe el APN salvo que se lo pidas.
 
 El PIN y la contraseña del APN guardados están en `/etc/modem-monitor/settings` (permisos 600). LuCI los muestra ocultos, con un botón Mostrar.
+
+#### SMS
+- **Mensajes recibidos:** los mensajes guardados en la SIM, del más nuevo al más antiguo. Los mensajes largos que llegan en varias partes se muestran unidos. Se leen cada minuto (configurable; 0 = solo cuando lo pides) y se pueden borrar uno a uno o todos a la vez. La pestaña muestra cuánto ocupa la memoria de la SIM.
+- **Enviar SMS:** un SMS de hasta 160 caracteres básicos. El `sms_tool` de OpenWrt solo envía caracteres básicos (GSM de 7 bits), así que, salvo la ñ, la ü, ¿ y ¡, las tildes se quitan (la á pasa a a) y otros caracteres especiales no se admiten. El número va en formato internacional sin `+` (por ejemplo `34600123456`); los números cortos de servicio van tal cual. Se muestran los mensajes enviados desde el último arranque.
+- **Código USSD:** envía un código (por ejemplo, la consulta de saldo) y muestra la respuesta del operador. En modo «Solo 4G» algunos operadores no responden a los códigos USSD.
+
+Los mensajes los lee y los envía el servicio, que es el único proceso que habla con el módem.
 
 ### Instalación
 

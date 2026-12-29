@@ -5,15 +5,16 @@
 
 include $(TOPDIR)/rules.mk
 
-LUCI_TITLE:=4G modem status, coverage LEDs, connection watchdog and modem management
+LUCI_TITLE:=4G modem status, coverage LEDs, connection watchdog, modem management and SMS
 LUCI_DESCRIPTION:=Monitors a 4G modem over AT commands (sms_tool): signal, cell, \
 	coverage LEDs, a step-by-step connection watchdog, and modem management \
-	(APN, network mode, LTE bands, SIM PIN) with automatic rollback. \
+	(APN, network mode, LTE bands, SIM PIN) with automatic rollback, \
+	and SMS and USSD. \
 	Built and tested on the Cudy LT300 v3 (MeiG SLM770A-R).
 LUCI_DEPENDS:=+luci-base +sms-tool
 LUCI_PKGARCH:=all
 
-PKG_VERSION:=1.3.2
+PKG_VERSION:=1.4.0
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=David <dricote@users.noreply.github.com>

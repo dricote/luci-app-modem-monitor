@@ -1,6 +1,6 @@
 {
 	"luci-app-modem-monitor": {
-		"description": "Grant access to modem-monitor status, configuration and modem management",
+		"description": "Grant access to modem-monitor status, configuration, modem management and SMS",
 		"read": {
 			"file": {
 				"/tmp/modem-monitor/status.json": [
@@ -16,6 +16,9 @@
 					"read"
 				],
 				"/etc/modem-monitor/settings": [
+					"read"
+				],
+				"/tmp/modem-monitor/sms.json": [
 					"read"
 				]
 			},

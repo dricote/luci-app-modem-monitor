@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+- New **SMS** tab:
+  - received messages stored on the SIM, with long messages joined, SIM memory usage and deleting;
+  - sending an SMS (up to 160 basic characters plus ñ, ü, ¿ and ¡, the limit of the sms_tool shipped with OpenWrt);
+  - sending USSD codes and showing the answer.
+- The stored messages are read every `sms_interval` s (60 by default; 0 = only on request).
+- Characters such as "ñ" or "ó" in received 7-bit messages are shown correctly (sms_tool writes them with the sign extended).
+- Releases are built and signed by GitHub Actions; the package is also checked with the official OpenWrt 25.12 SDK.
+
 ## 1.3.2
 - Default rollback time (`mgmt_wait`) lowered from 120 s to 30 s. Existing settings are kept.
 

@@ -1,15 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
 #
-# modem-monitor v1.3.2
+# modem-monitor v1.4.0
 # Tested on: Cudy LT300 v3 - MeiG SLM770A-R modem (ASR chipset) - OpenWrt 25.12
 #
 # Reads the modem's radio status over AT commands (sms_tool) without touching
 # the data connection (wwan keeps running over usb0/RNDIS with DHCP), writes the
 # status to RAM for LuCI, drives the white:signal1..3 coverage LEDs from the
 # measured RSRP, watches that wwan carries real traffic and recovers it step by
-# step, and applies modem management requests (APN, network mode, LTE bands,
-# SIM PIN) coming from LuCI.
+# step, applies modem management requests (APN, network mode, LTE bands,
+# SIM PIN) coming from LuCI, and reads, sends and deletes SMS and sends USSD
+# codes on request.
 #
 #   /tmp/modem-monitor/status.json      current status
 #   /tmp/modem-monitor/history.csv      ts,rsrp,rsrq,sinr,rssi
@@ -17,6 +18,7 @@
 #   /etc/modem-monitor/settings         saved PIN and APN credentials (UCI, mode 600)
 #   /tmp/modem-monitor/request          management request from LuCI (deleted once read)
 #   /tmp/modem-monitor/result.json      result of the last management request
+#   /tmp/modem-monitor/sms.json         SMS stored on the SIM / modem, and the ones sent since boot
 #
 # All user-facing texts are written in English; LuCI translates them.
 #
@@ -36,6 +38,7 @@
 #   +CGSN +CIMI *ICCID? +CNUM   IMEI, IMSI, ICCID and number stored on the SIM
 #   +CFUN=0/1    radio off / on                         (watchdog, step 2)
 #   +CFUN=1,1    full modem restart                     (watchdog, step 3)
+#   sms_tool recv / send / delete / status / ussd       (SMS and USSD)
 #
 # Watchdog:
 #   Every wd_interval s it checks how many bytes usb0 has received. If almost no
@@ -58,6 +61,13 @@
 #   saved, it is entered exactly once; if it is rejected it is never retried
 #   (no attempts are wasted and the PUK is never reached). With a SIM without
 #   PIN nothing is done.
+#
+# SMS:
+#   Every sms_interval s (0 = only on request) the stored messages are read
+#   with "sms_tool recv". Sending, deleting and USSD codes are requests from
+#   LuCI, like the management ones. The sms_tool shipped with OpenWrt sends a
+#   single SMS of up to 160 basic (GSM 7-bit) characters: printable ASCII plus
+#   ñ ü ¿ ¡, which are passed to it as Latin-1.
 #
 # See CHANGELOG.md for the version history.
 
@@ -87,6 +97,11 @@ REQ=$OUT/request
 RES=$OUT/result.json
 SIM_WAIT=60         # max. s to wait for the SIM to answer at boot
 
+# SMS
+SMSF=$OUT/sms.json
+SENTF=$OUT/sms-sent       # SMS sent since boot (RAM): ts<TAB>number<TAB>text
+SENT_MAX=20
+
 config_load modem-monitor
 config_get DEV main device /dev/ttyUSB2
 config_get INTERVAL main interval 10
@@ -101,6 +116,7 @@ config_get WD_INTERVAL main wd_interval 5
 config_get WD_FAILS main wd_fails 3
 config_get_bool WD_REBOOT main wd_reboot 1
 config_get APPLY_WAIT main mgmt_wait 30    # max. s waiting for real traffic after a change
+config_get SMS_INT main sms_interval 60     # s between SMS reads (0 = only on request)
 
 mkdir -p "$OUT" "$EVDIR"
 
@@ -117,6 +133,7 @@ IMEI=""; IMSI=""; ICCID=""; CNUM=""; PDP=""; MODE=""; SYSCFG=""; PINLOCK=""
 LTEBANDS=""; LTECAP=""
 PIN_SAVED=false; PIN_FAILED=false; AUTH=0; AUSER=""
 REQ_BUSY=0      # 1 while a management request runs (2 if it reconnects)
+SMS_LAST=""     # uptime of the last SMS read
 
 # Watchdog state
 START_TS=$(cut -d. -f1 /proc/uptime)   # uptime (monotonic)
@@ -165,6 +182,25 @@ at_run() {
 	wait $w 2>/dev/null
 	AT_OUT=$(tr -d '\r' < "$tmp")
 	rm -f "$tmp"
+}
+
+# Runs any sms_tool command with a limit of $1 s: leaves stdout in TOOL_OUT,
+# stderr in TOOL_ERR and the exit code in TOOL_RC. Used for SMS and USSD.
+tool_run() {
+	local lim=$1 tmp="$OUT/.tool.$$" p w
+	shift
+	sms_tool -d "$DEV" "$@" > "$tmp" 2> "$tmp.err" &
+	p=$!
+	( sleep "$lim" & s=$!; trap 'kill $s 2>/dev/null; exit 0' TERM; wait $s; kill $p 2>/dev/null ) \
+		> /dev/null 2>&1 < /dev/null &
+	w=$!
+	wait $p 2>/dev/null
+	TOOL_RC=$?
+	kill $w 2>/dev/null
+	wait $w 2>/dev/null
+	TOOL_OUT=$(tr -d '\r' < "$tmp")
+	TOOL_ERR=$(tr -d '\r' < "$tmp.err" | head -1)
+	rm -f "$tmp" "$tmp.err"
 }
 
 init_modem() {
@@ -814,13 +850,144 @@ req_pin() {
 	read_mgmt
 }
 
+# ---------------------------------------------------------------- SMS
+# JSON string escaping that also keeps line breaks (for SMS texts)
+jstext() {
+	printf '%s\n' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | awk 'BEGIN { ORS = "" } { if (NR > 1) print "\\n"; print }'
+}
+
+# Sent SMS kept in RAM since boot, as a JSON array (oldest first)
+sms_sent_json() {
+	local first=1 ts num txt
+	printf '['
+	[ -f "$SENTF" ] && while IFS="$(printf '\t')" read -r ts num txt; do
+		[ "$first" = 1 ] || printf ','
+		first=0
+		printf '{"ts":%s,"number":"%s","text":"%s"}' "$ts" "$num" "$txt"
+	done < "$SENTF"
+	printf ']'
+}
+
+# Reads the stored SMS and the storage usage and writes $SMSF for LuCI.
+# If the read fails, the last list read is kept and "ok" is false.
+sms_read() {
+	local ok=false st
+	SMS_LAST=$(cut -d. -f1 /proc/uptime)
+	tool_run 15 -j -f '%Y-%m-%d %H:%M:%S' recv
+	# sms_tool writes Latin-1 characters of 7-bit messages with the sign extended
+	# ("m\u00fffffff3vil" instead of "m\u00f3vil"): fixed before storing them
+	TOOL_OUT=$(echo "$TOOL_OUT" | sed 's/\\u00ffffff\([0-9A-Fa-f][0-9A-Fa-f]\)/\\u00\1/g')
+	if [ "$TOOL_RC" = 0 ] && [ "$(jsonfilter -s "$TOOL_OUT" -t '@.msg' 2>/dev/null)" = array ]; then
+		SMS_RECV=$TOOL_OUT
+		ok=true
+	fi
+	[ -n "$SMS_RECV" ] || SMS_RECV='{"msg":[]}'
+	# "Storage type: SM, used: 3, total: 50"
+	tool_run 10 status
+	st=$(echo "$TOOL_OUT" | grep -m1 'used:')
+	SMS_MEM=$(echo "$st" | sed -n 's/.*type: *\([A-Z]*\).*/\1/p')
+	SMS_USED=$(echo "$st" | sed -n 's/.*used: *\([0-9]*\).*/\1/p')
+	SMS_TOTAL=$(echo "$st" | sed -n 's/.*total: *\([0-9]*\).*/\1/p')
+	sms_write "$ok"
+}
+
+sms_write() {
+	local recv=$SMS_RECV
+	[ -n "$recv" ] || recv='{"msg":[]}'
+	printf '{"ts":%s,"ok":%s,"interval":%s,"storage":"%s","used":%s,"total":%s,"recv":%s,"sent":%s}\n' \
+		"$(date +%s)" "${1:-false}" "$SMS_INT" "$SMS_MEM" "$(jn "$SMS_USED")" "$(jn "$SMS_TOTAL")" \
+		"$recv" "$(sms_sent_json)" > "$SMSF.tmp" && mv "$SMSF.tmp" "$SMSF"
+}
+
+# Number of GSM 7-bit characters of a text (the extension characters count twice)
+gsm_len() {
+	printf '%s' "$1" | awk 'BEGIN { RS = "\001" } {
+		n = length($0); t = $0
+		e = gsub(/[][{}\\^~|]/, "", t)
+		print n + e
+	}'
+}
+
+req_sms_send() {
+	local num len esc lat
+	num=$(echo "$RQ_NUMBER" | tr -d ' +')
+	echo "$num" | grep -qE '^[0-9]{3,20}$' || { res_write error "Invalid number (3 to 20 digits, international format without +): nothing was sent"; return; }
+	if [ -z "$RQ_TEXT" ]; then
+		res_write error "The message is empty: nothing was sent"
+		return
+	fi
+	# sms_tool converts Latin-1 to GSM 7-bit, so ñ ü ¿ ¡ (UTF-8 from LuCI) are
+	# passed as Latin-1 bytes; any other character outside printable ASCII is refused
+	lat=$(printf '%s' "$RQ_TEXT" | LC_ALL=C sed "s/$(printf '\303\261')/$(printf '\361')/g; s/$(printf '\303\274')/$(printf '\374')/g; s/$(printf '\302\277')/$(printf '\277')/g; s/$(printf '\302\241')/$(printf '\241')/g")
+	if [ -n "$(printf '%s' "$lat" | LC_ALL=C tr -d '\n\040-\176\361\374\277\241')" ]; then
+		res_write error "The message contains characters that cannot be sent (only basic characters, ñ, ü, ¿ and ¡): nothing was sent"
+		return
+	fi
+	len=$(gsm_len "$lat")
+	if [ "$len" -gt 160 ]; then
+		res_write error "The message is longer than 160 characters: nothing was sent"
+		return
+	fi
+	progress "sending SMS to $num"
+	tool_run 30 send "$num" "$lat"
+	if echo "$TOOL_OUT" | grep -qi 'sms sent'; then
+		esc=$(jstext "$RQ_TEXT")
+		printf '%s\t%s\t%s\n' "$(date +%s)" "$num" "$esc" >> "$SENTF"
+		if [ "$(wc -l < "$SENTF")" -gt "$SENT_MAX" ]; then
+			tail -n "$SENT_MAX" "$SENTF" > "$SENTF.tmp" && mv "$SENTF.tmp" "$SENTF"
+		fi
+		sms_write true
+		res_write ok "SMS sent to $num"
+	elif [ -n "$TOOL_ERR" ]; then
+		res_write error "The modem did not send the SMS: $TOOL_ERR"
+	else
+		res_write error "The modem did not confirm the SMS (no answer)"
+	fi
+}
+
+req_sms_delete() {
+	local i n=0 bad=0
+	echo "$RQ_IDS" | grep -qE '^[0-9]{1,4}( [0-9]{1,4}){0,49}$' || { res_write error "Invalid message selection: nothing was deleted"; return; }
+	for i in $RQ_IDS; do
+		tool_run 10 delete "$i"
+		if echo "$TOOL_OUT" | grep -q "^Deleted message $i\$"; then
+			n=$((n + 1))
+		else
+			bad=$((bad + 1))
+		fi
+	done
+	sms_read
+	if [ "$bad" = 0 ]; then
+		res_write ok "Messages deleted: $n"
+	else
+		res_write error "Deleted $n, could not delete $bad"
+	fi
+}
+
+req_ussd() {
+	local ans
+	echo "$RQ_CODE" | grep -qE '^[0-9*#]{2,30}$' || { res_write error "Invalid USSD code (only digits, * and #): nothing was sent"; return; }
+	progress "sending USSD code $RQ_CODE"
+	tool_run 25 ussd "$RQ_CODE"
+	ans=$(echo "$TOOL_OUT" | grep -v '^debug:' | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')
+	if [ -n "$ans" ]; then
+		res_write ok "USSD answer: $ans"
+	elif [ -n "$TOOL_ERR" ]; then
+		res_write error "No USSD answer: $TOOL_ERR"
+	else
+		res_write error "No USSD answer (time limit reached)"
+	fi
+}
+
 # Handles a request from LuCI (JSON file in /tmp, deleted once read)
 do_request() {
 	mv "$REQ" "$REQ.work" 2>/dev/null || return 0
 	RQ_ID=""; RQ_ACT=""; RQ_APN=""; RQ_PDP=""; RQ_AUTH=""; RQ_USER=""; RQ_PASS=""; RQ_MODE=""; RQ_BANDS=""; RQ_PIN=""; RQ_NEW=""
+	RQ_NUMBER=""; RQ_TEXT=""; RQ_IDS=""; RQ_CODE=""
 	eval "$(jsonfilter -i "$REQ.work" -e 'RQ_ID=@.id' -e 'RQ_ACT=@.action' -e 'RQ_APN=@.apn' \
 		-e 'RQ_PDP=@.pdp' -e 'RQ_AUTH=@.auth' -e 'RQ_USER=@.user' -e 'RQ_PASS=@.pass' \
-		-e 'RQ_MODE=@.mode' -e 'RQ_BANDS=@.bands' -e 'RQ_PIN=@.pin' -e 'RQ_NEW=@.new' 2>/dev/null)"
+		-e 'RQ_MODE=@.mode' -e 'RQ_BANDS=@.bands' -e 'RQ_PIN=@.pin' -e 'RQ_NEW=@.new' \
+		-e 'RQ_NUMBER=@.number' -e 'RQ_TEXT=@.text' -e 'RQ_IDS=@.ids' -e 'RQ_CODE=@.code' 2>/dev/null)"
 	rm -f "$REQ.work"
 
 	REQ_BUSY=1
@@ -829,6 +996,10 @@ do_request() {
 		mode) req_mode ;;
 		pin_enable|pin_disable|pin_change|pin_enter|pin_save|pin_forget) req_pin ;;
 		refresh) read_mgmt; res_write ok "Modem data refreshed" ;;
+		sms_refresh) sms_read; res_write ok "Messages read" ;;
+		sms_send) req_sms_send ;;
+		sms_delete) req_sms_delete ;;
+		ussd) req_ussd ;;
 		*) res_write error "Unknown request" ;;
 	esac
 	# After a change that reconnects, the watchdog waits again for real traffic
@@ -837,7 +1008,7 @@ do_request() {
 		WD_BOOTING=1; START_TS=$(cut -d. -f1 /proc/uptime)
 	fi
 	REQ_BUSY=0
-	RQ_PIN=""; RQ_NEW=""; RQ_PASS=""
+	RQ_PIN=""; RQ_NEW=""; RQ_PASS=""; RQ_TEXT=""
 }
 
 # PIN at boot: only if the SIM asks for it and one is saved; a single attempt
@@ -871,7 +1042,7 @@ sim_boot_pin() {
 
 cleanup() {
 	[ "$LEDS" = 1 ] && apply_leds off
-	rm -f "$OUT"/.at.* "$REQ.work"
+	rm -f "$OUT"/.at.* "$OUT"/.tool.* "$REQ.work"
 	exit 0
 }
 trap cleanup INT TERM
@@ -911,6 +1082,9 @@ sim_boot_pin
 init_modem
 read_mgmt
 [ -f "$EVLOG" ] && WD_LAST=$(tail -n 1 "$EVLOG")
+rm -f "$SENTF"
+SMS_RECV=""; SMS_MEM=""; SMS_USED=""; SMS_TOTAL=""
+sms_write false
 
 # ---------------------------------------------------------------- main loop
 # Each round lasts TICK s: the watchdog checks every round and the modem is
@@ -1026,6 +1200,12 @@ while :; do
 			fi
 		fi
 	fi   # end of the modem read
+
+	# SMS: the stored messages are read every SMS_INT s (with the SIM ready)
+	if [ "$SMS_INT" -gt 0 ] 2>/dev/null && [ "$OK" = true ] && [ "$SIM" = READY ] && \
+	   { [ -z "$SMS_LAST" ] || [ $(( $(cut -d. -f1 /proc/uptime) - SMS_LAST + 1)) -ge "$SMS_INT" ]; }; then
+		sms_read
+	fi
 
 	# Connection watchdog
 	wd_check

@@ -9,7 +9,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * luci-app-modem-monitor v1.3.2 - LuCI page "Status -> 4G Modem"
+ * luci-app-modem-monitor v1.4.0 - LuCI page "Status -> 4G Modem"
  *
  * Reads /tmp/modem-monitor/status.json, history.csv and the persistent event
  * log (/etc/modem-monitor/events.log) written by the modem-monitor service,
@@ -17,7 +17,8 @@
  *
  * Modem management: requests are written to /tmp/modem-monitor/request and
  * executed by the service (the only process talking to the modem); the result
- * is read from /tmp/modem-monitor/result.json. The saved PIN and APN password
+ * is read from /tmp/modem-monitor/result.json. SMS and USSD work the same way;
+ * the stored messages are read from /tmp/modem-monitor/sms.json. The saved PIN and APN password
  * (/etc/modem-monitor/settings) are shown hidden, with a button to reveal them.
  *
  * The service writes its messages in English; they are translated here with
@@ -30,6 +31,7 @@ var EVENTS = '/etc/modem-monitor/events.log';
 var REQUEST = '/tmp/modem-monitor/request';
 var RESULT = '/tmp/modem-monitor/result.json';
 var SETTINGS = '/etc/modem-monitor/settings';
+var SMSF = '/tmp/modem-monitor/sms.json';
 
 var LTE_NAMES = { 1: '2100', 3: '1800', 5: '850', 7: '2600', 8: '900', 20: '800', 28: '700', 38: '2600 TDD', 40: '2300 TDD', 41: '2500 TDD' };
 
@@ -66,7 +68,16 @@ var DAEMON_MSGS = [
 	_('No traffic with %s: %s restored and the connection is back'),
 	_('No traffic with %s: %s restored, but there is no traffic yet (the watchdog takes over)'),
 	_('Applied: wwan has traffic in %s with bands %s'),
-	_('Mode %s')
+	_('Mode %s'),
+	/* SMS and USSD */
+	_('sending SMS to %s'),
+	_('sending USSD code %s'),
+	_('SMS sent to %s'),
+	_('The modem did not send the SMS: %s'),
+	_('Messages deleted: %s'),
+	_('Deleted %s, could not delete %s'),
+	_('USSD answer: %s'),
+	_('No USSD answer: %s')
 ];
 
 /* English source of each template, in the same order (needed to match) */
@@ -93,7 +104,15 @@ var DAEMON_SRC = [
 	'No traffic with %s: %s restored and the connection is back',
 	'No traffic with %s: %s restored, but there is no traffic yet (the watchdog takes over)',
 	'Applied: wwan has traffic in %s with bands %s',
-	'Mode %s'
+	'Mode %s',
+	'sending SMS to %s',
+	'sending USSD code %s',
+	'SMS sent to %s',
+	'The modem did not send the SMS: %s',
+	'Messages deleted: %s',
+	'Deleted %s, could not delete %s',
+	'USSD answer: %s',
+	'No USSD answer: %s'
 ];
 
 /* Fixed messages of the service (translated as a whole) */
@@ -161,6 +180,15 @@ var DAEMON_FIXED = {
 	'PIN saved on the router (the SIM was not touched): it will only be used if the SIM asks for it at boot': _('PIN saved on the router (the SIM was not touched): it will only be used if the SIM asks for it at boot'),
 	'Saved PIN removed from the router (the SIM was not touched)': _('Saved PIN removed from the router (the SIM was not touched)'),
 	'Modem data refreshed': _('Modem data refreshed'),
+	'Messages read': _('Messages read'),
+	'Invalid number (3 to 20 digits, international format without +): nothing was sent': _('Invalid number (3 to 20 digits, international format without +): nothing was sent'),
+	'The message is empty: nothing was sent': _('The message is empty: nothing was sent'),
+	'The message contains characters that cannot be sent (only basic characters, ñ, ü, ¿ and ¡): nothing was sent': _('The message contains characters that cannot be sent (only basic characters, ñ, ü, ¿ and ¡): nothing was sent'),
+	'The message is longer than 160 characters: nothing was sent': _('The message is longer than 160 characters: nothing was sent'),
+	'The modem did not confirm the SMS (no answer)': _('The modem did not confirm the SMS (no answer)'),
+	'Invalid message selection: nothing was deleted': _('Invalid message selection: nothing was deleted'),
+	'Invalid USSD code (only digits, * and #): nothing was sent': _('Invalid USSD code (only digits, * and #): nothing was sent'),
+	'No USSD answer (time limit reached)': _('No USSD answer (time limit reached)'),
 	'Unknown request': _('Unknown request'),
 	'Not registered': _('Not registered'),
 	'Registered (home network)': _('Registered (home network)'),
@@ -281,7 +309,17 @@ var CSS = [
 	'.mm-warn{color:#db6d28}',
 	'.mm-bands{display:flex;flex-wrap:wrap;gap:.3em 1.1em;margin:.35em 0}',
 	'.mm-bands label{white-space:nowrap;cursor:pointer}',
-	'.mm-sec{display:inline-flex;gap:.5em;align-items:center}'
+	'.mm-sec{display:inline-flex;gap:.5em;align-items:center}',
+	'.mm-sms{width:100%;border-collapse:collapse}',
+	'.mm-sms th,.mm-sms td{text-align:left;vertical-align:top;padding:.35em .4em !important;border-top:1px solid rgba(128,128,128,.2) !important}',
+	'.mm-sms th{opacity:.75;font-weight:normal}',
+	'.mm-sms td.c{width:1.5em}',
+	'.mm-sms td.d{white-space:nowrap;opacity:.8}',
+	'.mm-sms td.n{white-space:nowrap}',
+	'.mm-sms td.t{white-space:pre-wrap;word-break:break-word}',
+	'.mm-txt{width:100%;min-height:5.5em;box-sizing:border-box}',
+	'.mm-f.mm-wide{align-items:flex-start}',
+	'.mm-f.mm-wide>*:last-child{flex:1;min-width:12em}'
 ].join('\n');
 
 var METRIC = {
@@ -413,7 +451,8 @@ function readAll() {
 		L.resolveDefault(fs.read(STATUS), null),
 		L.resolveDefault(fs.read(HISTORY), ''),
 		L.resolveDefault(fs.read(EVENTS), ''),
-		L.resolveDefault(fs.read(RESULT), null)
+		L.resolveDefault(fs.read(RESULT), null),
+		L.resolveDefault(fs.read(SMSF), null)
 	]);
 }
 
@@ -421,8 +460,12 @@ function readAll() {
 var ACT_TXT = {
 	apn: _('APN change'), mode: _('Network mode change'), refresh: _('Refresh data'),
 	pin_enable: _('Enable PIN'), pin_disable: _('Disable PIN'), pin_change: _('Change PIN'),
-	pin_enter: _('Enter PIN'), pin_save: _('Save PIN without touching the SIM'), pin_forget: _('Forget saved PIN')
+	pin_enter: _('Enter PIN'), pin_save: _('Save PIN without touching the SIM'), pin_forget: _('Forget saved PIN'),
+	sms_refresh: _('Read messages'), sms_send: _('Send SMS'), sms_delete: _('Delete messages'), ussd: _('USSD code')
 };
+
+/* Requests shown in the SMS tab (the rest are shown in Modem management) */
+var SMS_ACTS = { sms_refresh: true, sms_send: true, sms_delete: true, ussd: true };
 
 function waitTxt(s) {
 	s = +s || 30;
@@ -612,39 +655,52 @@ Mgmt.prototype.update = function(st, resRaw) {
 	this.pinNew.parentNode.style.display = (sim === 'READY' && lock === 1) ? '' : 'none';
 	[this.bApn, this.bMode, this.bRefresh].forEach(function(b) { b.disabled = busy; });
 
-	if (res) {
-		var when = new Date(res.ts * 1000).toLocaleTimeString();
-		dom.content(this.res, E('div', { 'class': 'mm-res ' + res.state }, [
-			E('b', {}, (ACT_TXT[res.action] || res.action) + ': ' + (RES_TXT[res.state] || res.state)),
-			' · ' + tr(res.msg) + ' · ' + when
-		]));
-	}
+	if (res && !SMS_ACTS[res.action])
+		showResult(this.res, res);
 };
 
-Mgmt.prototype.send = function(req) {
-	var self = this;
-	var full = { id: String(Date.now()), action: '', apn: '', pdp: '', auth: '', user: '', pass: '', mode: '', bands: '', pin: '', new: '' };
+/* Result banner of a request */
+function showResult(node, res) {
+	var when = new Date(res.ts * 1000).toLocaleTimeString();
+	dom.content(node, E('div', { 'class': 'mm-res ' + res.state }, [
+		E('b', {}, (ACT_TXT[res.action] || res.action) + ': ' + (RES_TXT[res.state] || res.state)),
+		' · ' + tr(res.msg) + ' · ' + when
+	]));
+}
+
+/* Writes a request for the service; shows "sent" in node and disables the buttons */
+function sendRequest(req, node, buttons) {
+	var full = { id: String(Date.now()), action: '', apn: '', pdp: '', auth: '', user: '', pass: '', mode: '', bands: '', pin: '', new: '',
+		number: '', text: '', ids: '', code: '' };
 	Object.keys(req).forEach(function(k) { full[k] = req[k]; });
 	return fs.write(REQUEST, JSON.stringify(full)).then(function() {
-		dom.content(self.res, E('div', { 'class': 'mm-res running' }, [
+		dom.content(node, E('div', { 'class': 'mm-res running' }, [
 			E('b', {}, (ACT_TXT[full.action] || full.action) + ': ' + _('sent')),
 			' · ' + _('the service will handle it in a few seconds.')
 		]));
-		[self.bApn, self.bMode, self.bRefresh, self.bEnable, self.bChange, self.bDisable, self.bEnter, self.bSave, self.bForget]
-			.forEach(function(b) { b.disabled = true; });
+		buttons.forEach(function(b) { b.disabled = true; });
+		return true;
 	}).catch(function(e) {
 		ui.addNotification(null, E('p', {}, _('Could not send the request to the service: %s').format(e)), 'danger');
+		return false;
 	});
-};
+}
 
-Mgmt.prototype.confirm = function(title, paras, okText, fn) {
+function confirmBox(title, paras, okText, fn) {
 	ui.showModal(title, paras.map(function(p) { return E('p', {}, p); }).concat([
 		E('div', { 'class': 'right' }, [
 			E('button', { 'class': 'btn', 'click': ui.hideModal }, _('Cancel')), ' ',
 			E('button', { 'class': 'btn cbi-button-action important', 'click': function() { ui.hideModal(); fn(); } }, okText)
 		])
 	]));
+}
+
+Mgmt.prototype.send = function(req) {
+	return sendRequest(req, this.res,
+		[this.bApn, this.bMode, this.bRefresh, this.bEnable, this.bChange, this.bDisable, this.bEnter, this.bSave, this.bForget]);
 };
+
+Mgmt.prototype.confirm = confirmBox;
 
 Mgmt.prototype.apnOp = function() {
 	var self = this, apn = this.apn.value.trim(), auth = this.auth.value;
@@ -697,6 +753,230 @@ Mgmt.prototype.pinOp = function(action) {
 	this.confirm(ACT_TXT[action], txt, ACT_TXT[action], function() {
 		self.send({ action: action, pin: pin, new: nw });
 		self.pin.value = ''; self.pinNew.value = '';
+	});
+};
+
+/* ------------------------------------------------------------ SMS */
+/*
+ * The sms_tool shipped with OpenWrt sends one SMS of up to 160 basic (GSM 7-bit)
+ * characters. Besides printable ASCII it can send ñ, ü, ¿ and ¡ (the service
+ * passes them as Latin-1); other accents are removed here (á -> a) and anything
+ * else is refused.
+ */
+var SMS_EXTRA = 'ñü¿¡';
+
+function smsPrepare(txt) {
+	var t = Array.from((txt || '').replace(/\r/g, '')).map(function(c) {
+		return (SMS_EXTRA.indexOf(c) >= 0) ? c : c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+	}).join('');
+	var bad = [];
+	Array.from(t).forEach(function(c) {
+		if (!/[\n\x20-\x7e]/.test(c) && SMS_EXTRA.indexOf(c) < 0 && bad.indexOf(c) < 0)
+			bad.push(c);
+	});
+	var ext = (t.match(/[\[\]{}\\^~|]/g) || []).length;
+	return { text: t, len: t.length + ext, bad: bad };
+}
+
+/* Joins the parts of long messages and sorts them, newest first */
+function smsGroups(msgs) {
+	var map = {}, out = [];
+	(msgs || []).forEach(function(m) {
+		if (m.error) {
+			out.push({ idx: [ m.index ], sender: '', ts: '', text: _('Message that could not be decoded'), parts: null });
+			return;
+		}
+		var key = (m.total > 1) ? m.sender + '|' + m.reference + '|' + m.total : null;
+		if (key && map[key]) {
+			map[key].parts.push(m);
+			map[key].idx.push(m.index);
+			return;
+		}
+		var g = { idx: [ m.index ], sender: m.sender, ts: m.timestamp, total: m.total || 1, parts: [ m ] };
+		if (key) map[key] = g;
+		out.push(g);
+	});
+	out.forEach(function(g) {
+		if (!g.parts) return;
+		g.parts.sort(function(a, b) { return (a.part || 0) - (b.part || 0); });
+		g.text = g.parts.map(function(p) { return p.content; }).join('');
+		g.missing = (g.total > 1 && g.parts.length < g.total);
+	});
+	out.sort(function(a, b) { return (b.ts || '').localeCompare(a.ts || ''); });
+	return out;
+}
+
+function Sms() {
+	var self = this;
+	this.res = E('div', {});
+	this.mem = E('div', { 'class': 'mm-note' });
+	this.list = E('div', {});
+	this.sentBox = E('div', {});
+	this.title = E('h3', {}, _('Received messages'));
+	this.checks = {};
+	this.lastRaw = null;
+
+	this.number = inp('text', '', '34600123456');
+	this.text = E('textarea', { 'class': 'cbi-input-textarea mm-txt', 'rows': 4 });
+	this.count = E('div', { 'class': 'mm-note' });
+	this.code = inp('text', '', '*111#');
+
+	this.bRead = btn(_('Read now'), '', function() { self.send({ action: 'sms_refresh' }); });
+	this.bDelSel = btn(_('Delete selected'), 'cbi-button-negative', function() { self.delOp(false); });
+	this.bDelAll = btn(_('Delete all'), 'cbi-button-negative', function() { self.delOp(true); });
+	this.bSend = btn(_('Send'), 'cbi-button-apply', function() { self.sendOp(); });
+	this.bUssd = btn(_('Send code'), 'cbi-button-action', function() { self.ussdOp(); });
+
+	this.text.addEventListener('input', function() { self.updateCount(); });
+	this.updateCount();
+
+	this.node = E('div', {}, [
+		this.res,
+		E('div', { 'class': 'mm-mg' }, [
+			E('div', { 'class': 'mm-card' }, [
+				this.title, this.mem, this.list,
+				E('div', { 'class': 'mm-act' }, [ this.bRead, this.bDelSel, this.bDelAll ])
+			]),
+			card(_('Send SMS'), [
+				field(_('Number'), this.number),
+				E('div', { 'class': 'mm-f mm-wide' }, [ E('label', {}, _('Message')), this.text ]),
+				this.count,
+				E('div', { 'class': 'mm-act' }, [ this.bSend ]),
+				E('div', { 'class': 'mm-note' }, _('Number in international format without +, for example 34600123456. Short service numbers (fewer than 6 digits) go as they are.')),
+				E('div', { 'class': 'mm-note' }, _('One SMS of up to 160 basic characters. Besides ñ, ü, ¿ and ¡, accents are removed (á becomes a) and other special characters cannot be sent. This is a limit of sms_tool.')),
+				this.sentBox
+			]),
+			card(_('USSD code'), [
+				field(_('Code'), this.code),
+				E('div', { 'class': 'mm-act' }, [ this.bUssd ]),
+				E('div', { 'class': 'mm-note' }, _('The answer from the operator appears at the top of this tab. Some codes change services on your line: only send codes you know. In “4G only” mode some operators do not answer USSD codes.'))
+			])
+		])
+	]);
+}
+
+Sms.prototype.buttons = function() {
+	return [ this.bRead, this.bDelSel, this.bDelAll, this.bSend, this.bUssd ];
+};
+
+Sms.prototype.send = function(req) {
+	return sendRequest(req, this.res, this.buttons());
+};
+
+Sms.prototype.updateCount = function() {
+	var p = smsPrepare(this.text.value);
+	var txt = _('%d of 160 characters').format(p.len);
+	if (p.bad.length)
+		txt += ' · ' + _('These characters cannot be sent: %s').format(p.bad.join(' '));
+	this.count.textContent = txt;
+	this.count.className = 'mm-note' + ((p.len > 160 || p.bad.length) ? ' mm-warn' : '');
+};
+
+Sms.prototype.update = function(raw, resRaw, busy) {
+	var self = this, d = null, res = null;
+	try { d = raw ? JSON.parse(raw) : null; } catch (e) { }
+	try { res = resRaw ? JSON.parse(resRaw) : null; } catch (e) { }
+	busy = busy || !!(res && res.state === 'running');
+
+	if (res && SMS_ACTS[res.action])
+		showResult(this.res, res);
+	this.buttons().forEach(function(b) { b.disabled = busy; });
+
+	/* The list is only rebuilt when it changes, so ticked boxes are kept */
+	if (raw === this.lastRaw)
+		return;
+	this.lastRaw = raw;
+
+	if (!d) {
+		dom.content(this.list, E('div', { 'class': 'mm-note' }, _('No SMS data yet.')));
+		return;
+	}
+
+	var groups = smsGroups(d.recv && d.recv.msg);
+	this.title.textContent = groups.length ? _('Received messages (%d)').format(groups.length) : _('Received messages');
+
+	var mem = [];
+	if (d.used != null && d.total != null)
+		mem.push(_('SIM memory: %d of %d').format(d.used, d.total));
+	mem.push(d.ts ? _('read at %s').format(new Date(d.ts * 1000).toLocaleTimeString()) : '');
+	if (!d.ok && d.ts)
+		mem.push(_('the last read failed'));
+	dom.content(this.mem, [
+		mem.filter(Boolean).join(' · '),
+		(d.used != null && d.total && d.used >= d.total)
+			? E('div', { 'class': 'mm-warn' }, _('The memory is full: new messages cannot be received until you delete some.')) : ''
+	]);
+
+	var old = this.checks;
+	this.checks = {};
+	dom.content(this.list, groups.length ? E('table', { 'class': 'mm-sms' }, [
+		E('tr', {}, [ E('th', {}), E('th', {}, _('Date')), E('th', {}, _('From')), E('th', {}, _('Message')) ])
+	].concat(groups.map(function(g) {
+		var key = g.idx.join(' ');
+		var c = E('input', { 'type': 'checkbox', 'checked': (old[key] && old[key].checked) ? '' : null });
+		self.checks[key] = c;
+		return E('tr', {}, [
+			E('td', { 'class': 'c' }, c),
+			E('td', { 'class': 'd' }, g.ts || '—'),
+			E('td', { 'class': 'n' }, g.sender || '—'),
+			E('td', { 'class': 't' }, [ g.text, g.missing ? E('div', { 'class': 'mm-warn' }, _('Part of this message has not arrived yet')) : '' ])
+		]);
+	}))) : E('div', { 'class': 'mm-note' }, _('No messages on the SIM.')));
+
+	var sent = (d.sent || []).slice().reverse();
+	dom.content(this.sentBox, sent.length ? [
+		E('div', { 'class': 'mm-note', 'style': 'margin-top:.8em' }, _('Sent since the last boot:')),
+		E('table', { 'class': 'mm-sms' }, sent.map(function(m) {
+			return E('tr', {}, [
+				E('td', { 'class': 'd' }, new Date(m.ts * 1000).toLocaleString()),
+				E('td', { 'class': 'n' }, m.number),
+				E('td', { 'class': 't' }, m.text)
+			]);
+		}))
+	] : '');
+};
+
+Sms.prototype.delOp = function(all) {
+	var self = this;
+	var keys = Object.keys(this.checks).filter(function(k) { return all || self.checks[k].checked; });
+	if (!keys.length)
+		return ui.addNotification(null, E('p', {}, all ? _('There are no messages to delete.') : _('Tick the messages to delete.')), 'warning');
+	var ids = keys.join(' ').split(' ');
+	confirmBox(_('Delete messages'), [
+		_('Messages that will be deleted from the SIM: %d. This cannot be undone.').format(keys.length)
+	], _('Delete'), function() {
+		self.send({ action: 'sms_delete', ids: ids.join(' ') });
+	});
+};
+
+Sms.prototype.sendOp = function() {
+	var self = this, num = this.number.value.replace(/[\s+]/g, ''), p = smsPrepare(this.text.value);
+	if (!/^[0-9]{3,20}$/.test(num))
+		return ui.addNotification(null, E('p', {}, _('Type the number with digits only, in international format without +, for example 34600123456.')), 'warning');
+	if (!p.text.trim())
+		return ui.addNotification(null, E('p', {}, _('Write the message.')), 'warning');
+	if (p.bad.length)
+		return ui.addNotification(null, E('p', {}, _('These characters cannot be sent: %s').format(p.bad.join(' '))), 'warning');
+	if (p.len > 160)
+		return ui.addNotification(null, E('p', {}, _('The message is longer than 160 characters.')), 'warning');
+	confirmBox(_('Send SMS'), [
+		_('An SMS will be sent to %s. Your operator may charge for it.').format(num),
+		E('div', { 'class': 'mm-sms' }, E('div', { 'class': 't', 'style': 'white-space:pre-wrap' }, p.text))
+	], _('Send'), function() {
+		self.send({ action: 'sms_send', number: num, text: p.text }).then(function(ok) {
+			if (ok) { self.text.value = ''; self.updateCount(); }
+		});
+	});
+};
+
+Sms.prototype.ussdOp = function() {
+	var self = this, code = this.code.value.replace(/\s/g, '');
+	if (!/^[0-9*#]{2,30}$/.test(code))
+		return ui.addNotification(null, E('p', {}, _('Type a USSD code with digits, * and # only, for example *111#.')), 'warning');
+	confirmBox(_('USSD code'), [
+		_('The code %s will be sent to the operator.').format(code)
+	], _('Send code'), function() {
+		self.send({ action: 'ussd', code: code });
 	});
 };
 
@@ -842,6 +1122,8 @@ return view.extend({
 		try { st0 = JSON.parse(data[0]); } catch (e) { }
 		var mgmt = new Mgmt(st0 || {});
 		mgmt.update(st0, data[3]);
+		var sms = new Sms();
+		sms.update(data[4], data[3], !!(st0 && st0.mgmt && st0.mgmt.busy));
 
 		poll.add(function() {
 			return readAll().then(function(r) {
@@ -849,6 +1131,7 @@ return view.extend({
 				var st = null;
 				try { st = JSON.parse(r[0]); } catch (e) { }
 				mgmt.update(st, r[3]);
+				sms.update(r[4], r[3], !!(st && st.mgmt && st.mgmt.busy));
 			});
 		}, 5);
 
@@ -859,6 +1142,7 @@ return view.extend({
 		s.tab('general', _('Reading and LEDs'));
 		s.tab('wd', _('Connection watchdog'));
 		s.tab('mgmt', _('Modem management'));
+		s.tab('sms', _('SMS'));
 
 		/* --- Reading and LEDs --- */
 		o = s.taboption('general', form.Flag, 'enabled', _('Service enabled'));
@@ -968,11 +1252,21 @@ return view.extend({
 		o.default = '30';
 		o.placeholder = '30';
 
+		/* --- SMS (sent and deleted by the service) --- */
+		o = s.taboption('sms', form.DummyValue, '_sms');
+		o.render = function() { return sms.node; };
+
+		o = s.taboption('sms', form.Value, 'sms_interval', _('SMS read interval (s)'),
+			_('How often the messages stored on the SIM are read. 0 = only when you press “Read now”. Saved with “Save & Apply”.'));
+		o.datatype = 'range(0,3600)';
+		o.default = '60';
+		o.placeholder = '60';
+
 		return m.render().then(function(formNode) {
 			return E('div', {}, [
 				E('style', {}, CSS),
 				E('h2', {}, _('4G Modem')),
-				E('div', { 'class': 'cbi-map-descr' }, _('Modem status read over AT commands, 4G connection watchdog and modem management (APN, PIN, network mode and bands).')),
+				E('div', { 'class': 'cbi-map-descr' }, _('Modem status read over AT commands, 4G connection watchdog, modem management (APN, PIN, network mode and bands) and SMS.')),
 				box,
 				formNode
 			]);
