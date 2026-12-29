@@ -32,7 +32,7 @@ The LT300 v3 has only 64 MB of RAM and 16 MB of flash, so the app is kept small:
 
 - **Small package:** the `.apk` is about 41 KB and takes about 121 KB of flash once installed (the web page, the service, the Spanish translation and the configuration).
 - **No extra runtimes:** the service is a shell script that only uses tools already in OpenWrt (BusyBox, `uci`, `jsonfilter`) plus `sms-tool`. No Lua, Python or extra libraries; the page uses the JavaScript LuCI already ships.
-- **One service:** a single background process does the readings, the LEDs, the watchdog, modem management and SMS.
+- **One service:** a single background process does the readings, the LEDs, the watchdog, modem management and SMS. On the LT300 it shows 0% CPU and 3% memory in **Status → Processes**, like the small system services (procd and dnsmasq also show 3%).
 - **Bounded RAM use:** the live data goes to `/tmp` with fixed limits: the signal history keeps 720 samples by default (about 20 KB), the sent SMS list 20 messages, and the status and SMS files a few KB.
 - **Almost no flash writes:** nothing is written to flash on a schedule. Only a watchdog or management event, a PIN or APN change, or saving the settings write to flash, and the event log is capped at 50 lines.
 - **Light on the modem:** the watchdog checks traffic counters and pings, without AT commands. The modem is read every 10 s by default and the SMS every 60 s, both configurable.
@@ -169,7 +169,7 @@ El LT300 v3 solo tiene 64 MB de RAM y 16 MB de flash, así que la app ocupa poco
 
 - **Paquete pequeño:** el `.apk` ocupa unos 41 KB y, una vez instalado, unos 121 KB de flash (la página web, el servicio, la traducción al español y la configuración).
 - **Sin entornos añadidos:** el servicio es un script de shell que solo usa herramientas que ya trae OpenWrt (BusyBox, `uci`, `jsonfilter`) y `sms-tool`. Nada de Lua, Python ni librerías extra; la página usa el JavaScript que ya incluye LuCI.
-- **Un solo servicio:** un único proceso en segundo plano hace las lecturas, los LED, el vigilante, la gestión del módem y los SMS.
+- **Un solo servicio:** un único proceso en segundo plano hace las lecturas, los LED, el vigilante, la gestión del módem y los SMS. En el LT300 aparece con un 0% de CPU y un 3% de memoria en **Estado → Procesos**, como los servicios pequeños del sistema (procd y dnsmasq también marcan un 3%).
 - **RAM acotada:** los datos en vivo van a `/tmp` con límites fijos: el histórico de señal guarda 720 muestras por defecto (unos 20 KB), la lista de SMS enviados 20 mensajes, y los ficheros de estado y SMS ocupan pocos KB.
 - **Casi sin escrituras en flash:** no se escribe nada en flash de forma periódica. Solo escriben en flash una incidencia del vigilante o de la gestión, un cambio de PIN o de APN, o guardar la configuración, y el registro de incidencias se limita a 50 líneas.
 - **Poco trabajo para el módem:** el vigilante mira los contadores de tráfico y hace ping, sin comandos AT. El módem se lee cada 10 s por defecto y los SMS cada 60 s, ambos configurables.
