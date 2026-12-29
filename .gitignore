@@ -1,9 +1,11 @@
-# Signing keys must never be published
+# Signing keys: only the public key (modem-monitor.pub.pem) is published
 keys/
 *.key.pem
-*.pem
+*-key.pem
+private*.pem
 # Build output
 *.apk
 *.ipk
 *.lmo
 /build/
+/out/

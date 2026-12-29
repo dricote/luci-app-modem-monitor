@@ -1,0 +1,9 @@
+#!/bin/sh
+[ -n "$IPKG_INSTROOT" ] && exit 0
+mkdir -p /etc/modem-monitor
+rm -f /tmp/luci-indexcache*
+rm -rf /tmp/luci-modulecache
+/etc/init.d/rpcd reload
+/etc/init.d/modem-monitor enable
+/etc/init.d/modem-monitor restart 2>/dev/null
+exit 0

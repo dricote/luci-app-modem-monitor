@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# - On every push and pull request: checks the sources, builds the package
+#   with the official OpenWrt 25.12 SDK (to check the Makefile) and builds the
+#   release package. Both are kept as workflow artifacts.
+# - When a release is published: builds the release package, signs it with
+#   the APK_SIGN_KEY secret and attaches it to the release.
+
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APK_TOOLS_VERSION: v3.0.8
+
+jobs:
+  check:
+    name: Check sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell syntax
+        run: |
+          sh -n root/usr/bin/modem-monitor
+          sh -n root/etc/init.d/modem-monitor
+          sh -n packaging/build-apk.sh
+          for f in packaging/scripts/*; do sh -n "$f"; done
+
+      - name: JavaScript syntax
+        run: |
+          # LuCI views end with a top-level "return", so parse them as a function body
+          for f in $(find htdocs -name '*.js'); do
+            node -e "new Function(require('fs').readFileSync('$f', 'utf8'))" || { echo "syntax error in $f"; exit 1; }
+          done
+
+      - name: JSON syntax
+        run: |
+          for f in $(find root -name '*.json'); do python3 -m json.tool "$f" > /dev/null || exit 1; done
+
+  sdk:
+    name: OpenWrt SDK build
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: src
+
+      # The SDK expects a feed with one directory per package
+      - name: Prepare feed
+        run: |
+          mkdir -p feed/luci-app-modem-monitor
+          rsync -a --exclude .git --exclude .github src/ feed/luci-app-modem-monitor/
+
+      - name: Build with the SDK
+        uses: openwrt/gh-action-sdk@main
+        env:
+          ARCH: ramips-mt76x8-openwrt-25.12
+          FEED_DIR: ${{ github.workspace }}/feed
+          PACKAGES: luci-app-modem-monitor
+          NO_REFRESH_CHECK: 1
+
+      - name: Keep the SDK packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-packages
+          path: bin/packages/**/*.apk
+          if-no-files-found: error
+
+  package:
+    name: Release package
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config libssl-dev zlib1g-dev fakeroot
+
+      - name: Build apk-tools and po2lmo
+        run: |
+          git clone -q --depth 1 --branch "$APK_TOOLS_VERSION" https://github.com/alpinelinux/apk-tools.git /tmp/apk-tools
+          meson setup /tmp/apk-tools/build /tmp/apk-tools \
+            -Dlua=disabled -Ddocs=disabled -Dtests=disabled -Dpython=disabled -Dzstd=disabled
+          ninja -C /tmp/apk-tools/build src/apk
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/openwrt/luci.git /tmp/luci
+          git -C /tmp/luci sparse-checkout set modules/luci-base/src
+          make -C /tmp/luci/modules/luci-base/src po2lmo
+
+      - name: Check the release tag
+        if: github.event_name == 'release'
+        run: |
+          VER=$(sed -n 's/^PKG_VERSION:=//p' Makefile)
+          TAG="${{ github.event.release.tag_name }}"
+          if [ "$TAG" != "v$VER" ]; then
+            echo "::error::Release tag $TAG does not match PKG_VERSION $VER in the Makefile (expected v$VER)"
+            exit 1
+          fi
+
+      - name: Build the package
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          KEYFILE=
+          if [ -n "$APK_SIGN_KEY" ]; then
+            KEYFILE="$RUNNER_TEMP/sign-key.pem"
+            ( umask 077; printf '%s\n' "$APK_SIGN_KEY" > "$KEYFILE" )
+          elif [ "${{ github.event_name }}" = release ]; then
+            echo "::warning::APK_SIGN_KEY secret not set: the release package is not signed"
+          fi
+          fakeroot sh packaging/build-apk.sh /tmp/apk-tools/build/src/apk \
+            /tmp/luci/modules/luci-base/src/po2lmo out $KEYFILE
+          [ -z "$KEYFILE" ] || rm -f "$KEYFILE"
+
+      - name: Verify the signature
+        if: github.event_name == 'release'
+        env:
+          APK_SIGN_KEY: ${{ secrets.APK_SIGN_KEY }}
+        run: |
+          [ -n "$APK_SIGN_KEY" ] || exit 0
+          mkdir -p "$RUNNER_TEMP/keys"
+          cp modem-monitor.pub.pem "$RUNNER_TEMP/keys/modem-monitor.pem"
+          /tmp/apk-tools/build/src/apk verify --keys-dir "$RUNNER_TEMP/keys" out/*.apk
+
+      - name: Keep the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-package
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" out/*.apk --clobber
+          ( cd out && sha256sum *.apk )

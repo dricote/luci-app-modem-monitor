@@ -47,20 +47,32 @@ The saved PIN and APN password are kept in `/etc/modem-monitor/settings` (mode 6
 
 ## Install
 
-1. Download the `.apk` file from [Releases](../../releases).
-2. In LuCI, open **System → Software** and upload it. Or, over SSH:
+The release packages are signed. To install them from **System → Software**, the router first has to trust the signing key:
 
-```sh
-apk add --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
-```
+1. Copy the public key [`modem-monitor.pub.pem`](modem-monitor.pub.pem) to the router as `/etc/apk/keys/modem-monitor.pem`, for example over SSH:
+
+   ```sh
+   wget -O /etc/apk/keys/modem-monitor.pem https://raw.githubusercontent.com/dricote/luci-app-modem-monitor/main/modem-monitor.pub.pem
+   ```
+
+   To keep the key across firmware upgrades, add `/etc/apk/keys/modem-monitor.pem` to **System → Backup / Flash Firmware → Configuration** (`/etc/sysupgrade.conf`).
+
+2. Download the `.apk` file from [Releases](../../releases).
+3. In LuCI, open **System → Software**, click **Upload Package…** and choose the file. Or, over SSH:
+
+   ```sh
+   apk add /tmp/luci-app-modem-monitor-*.apk
+   ```
 
 The package depends on `sms-tool`.
 
 On a 64 MB router like the LT300, if `apk` is killed for lack of memory, install over SSH with no repositories loaded:
 
 ```sh
-apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
+apk add --repositories-file /dev/null /tmp/luci-app-modem-monitor-*.apk
 ```
+
+Without the key, the package can still be installed over SSH by adding `--allow-untrusted`.
 
 ### Keeping it across firmware upgrades
 
@@ -70,7 +82,12 @@ If you enable a SIM PIN, do firmware upgrades locally. Until the package is rein
 
 ## Build
 
-To build it, copy this directory into `applications/` of an OpenWrt LuCI feed and build it with the OpenWrt SDK:
+Releases are built by GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). When a release is published, the workflow builds the package and attaches it to the release:
+
+- **Release package:** built with [`packaging/build-apk.sh`](packaging/build-apk.sh): one `.apk` with the translations included, signed with the project key. The release tag must be `v` plus `PKG_VERSION` from the Makefile (for example `v1.4.0`).
+- **SDK check:** on every push the package is also built with the official OpenWrt 25.12 SDK (`ramips-mt76x8`), to check the Makefile. The SDK splits the translations into separate packages (`luci-i18n-modem-monitor-es`).
+
+To build it yourself with the OpenWrt SDK, copy this directory into a feed and run:
 
 ```sh
 make package/luci-app-modem-monitor/compile
@@ -133,22 +150,34 @@ El PIN y la contraseña del APN guardados están en `/etc/modem-monitor/settings
 
 ### Instalación
 
-1. Descarga el fichero `.apk` desde [Releases](../../releases).
-2. En LuCI, abre **Sistema → Software** y súbelo. O por SSH:
+Los paquetes de las releases van firmados. Para instalarlos desde **Sistema → Software**, el router tiene que confiar antes en la clave de firma:
 
-```sh
-apk add --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
-```
+1. Copia la clave pública [`modem-monitor.pub.pem`](modem-monitor.pub.pem) al router como `/etc/apk/keys/modem-monitor.pem`, por ejemplo por SSH:
+
+   ```sh
+   wget -O /etc/apk/keys/modem-monitor.pem https://raw.githubusercontent.com/dricote/luci-app-modem-monitor/main/modem-monitor.pub.pem
+   ```
+
+   Para conservar la clave al actualizar el firmware, añade `/etc/apk/keys/modem-monitor.pem` en **Sistema → Respaldo / Instalar firmware → Configuración** (`/etc/sysupgrade.conf`).
+
+2. Descarga el fichero `.apk` desde [Releases](../../releases).
+3. En LuCI, abre **Sistema → Software**, pulsa **Subir paquete…** y elige el fichero. O por SSH:
+
+   ```sh
+   apk add /tmp/luci-app-modem-monitor-*.apk
+   ```
 
 El paquete depende de `sms-tool`.
 
 En un router de 64 MB como el LT300, si `apk` se cierra por falta de memoria, instálalo por SSH sin cargar repositorios:
 
 ```sh
-apk add --repositories-file /dev/null --allow-untrusted /tmp/luci-app-modem-monitor-*.apk
+apk add --repositories-file /dev/null /tmp/luci-app-modem-monitor-*.apk
 ```
 
-Para ver la página en español, LuCI tiene que estar en español. Si el resto de LuCI está en inglés, basta con:
+Sin la clave, el paquete se puede instalar igualmente por SSH añadiendo `--allow-untrusted`.
+
+Para ver la página en español, LuCI tiene que estar en español. Lo más sencillo es instalar `luci-i18n-base-es` y elegir **Español** en **Sistema → Sistema → Idioma y estilo**. Sin ese paquete, basta con:
 
 ```sh
 uci set luci.main.lang='es'
@@ -163,7 +192,12 @@ Si activas el PIN de la SIM, haz las actualizaciones de firmware en local. Hasta
 
 ### Compilación
 
-Para compilarlo, copia este directorio en `applications/` de un feed de LuCI de OpenWrt y compílalo con el SDK de OpenWrt:
+Las releases las compila GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)). Al publicar una release, el proceso compila el paquete y lo adjunta a la release:
+
+- **Paquete de la release:** se construye con [`packaging/build-apk.sh`](packaging/build-apk.sh): un solo `.apk` con las traducciones incluidas, firmado con la clave del proyecto. La etiqueta de la release tiene que ser `v` más el `PKG_VERSION` del Makefile (por ejemplo `v1.4.0`).
+- **Comprobación con el SDK:** en cada cambio el paquete se compila también con el SDK oficial de OpenWrt 25.12 (`ramips-mt76x8`), para comprobar el Makefile. El SDK separa las traducciones en paquetes aparte (`luci-i18n-modem-monitor-es`).
+
+Para compilarlo tú con el SDK de OpenWrt, copia este directorio en un feed y ejecuta:
 
 ```sh
 make package/luci-app-modem-monitor/compile

@@ -24,6 +24,21 @@ define Package/luci-app-modem-monitor/conffiles
 /etc/modem-monitor/settings
 endef
 
+# Same as packaging/scripts/post-install: on install and on upgrade, enable
+# the service and restart it so the new daemon is used (the default postinst
+# only starts it, which leaves the old daemon running after an upgrade).
+define Package/luci-app-modem-monitor/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+mkdir -p /etc/modem-monitor
+rm -f /tmp/luci-indexcache*
+rm -rf /tmp/luci-modulecache
+/etc/init.d/rpcd reload
+/etc/init.d/modem-monitor enable
+/etc/init.d/modem-monitor restart 2>/dev/null
+exit 0
+endef
+
 include $(TOPDIR)/feeds/luci/luci.mk
 
 # call BuildPackage - OpenWrt buildroot signature
